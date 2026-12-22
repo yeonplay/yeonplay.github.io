@@ -46,6 +46,7 @@
   .anim-pop .card.show.swap { --hk: .6; }
   .pm-dim .card.show.paused:not(.swap) { opacity: .45; }
   .no-cover .card { padding-left: 18px; }
+  .wrap.pv .card { max-width: none; }   /* 미리보기: 소스 크기에 막히지 않고 원래 크기를 재도록 */
   .fixed .card { width: var(--cardw, 440px); }
   .fixed .text { flex: 1; }
 
@@ -152,7 +153,7 @@ function applyOptions() {
   const V = { t: "flex-start", m: "center", b: "flex-end" }, H = { l: "flex-start", c: "center", r: "flex-end" };
   const OV = { t: "top", m: "center", b: "bottom" }, OH = { l: "left", c: "center", r: "right" };
   const wrap = $("wrap"), card = $("card"), body = document.body;
-  wrap.className = "wrap" + (opts.hidden ? (PREVIEW ? " ghost" : " off") : "");
+  wrap.className = "wrap" + (PREVIEW ? " pv" : "") + (opts.hidden ? (PREVIEW ? " ghost" : " off") : "");
   wrap.style.alignItems = V[pos[0]];
   wrap.style.justifyContent = H[pos[1]];
   wrap.style.setProperty("--margin", num(opts.margin, 0, 300, 16) + "px");

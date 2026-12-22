@@ -106,20 +106,27 @@
 
   /* ===== OBS 오버레이 설정 ===== */
   .ov h2 { font-weight: 400; font-size: 20px; margin-bottom: 6px; }
-  .ov-grid { display: grid; grid-template-columns: 320px 1fr; gap: 28px; margin-top: 18px; align-items: start; }
+  .ov-grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 28px; margin-top: 18px; align-items: start; }
   .ov-fields { display: flex; flex-direction: column; gap: 14px; }
   .ov-group { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
   .ov-group > h3 { font-weight: 400; font-size: 13px; opacity: .6; letter-spacing: .5px; }
   .ov-row { display: flex; gap: 10px; align-items: center; }
   .ov-row input[type=color] { width: 44px; height: 32px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: none; cursor: pointer; }
-  .ov-right { position: sticky; top: 12px; }
+  .ov-right { position: sticky; top: 12px; min-width: 0; }
+  .ov-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  .ov-tabs button { background: none; border: 0; border-radius: 8px; padding: 7px 9px; cursor: pointer; font-size: 14px; opacity: .65; }
+  .ov-tabs button:hover { opacity: 1; background: rgba(255,255,255,.06); }
+  .ov-tabs button.sel { opacity: 1; background: rgba(255,255,255,.12); }
+  .ov-group.off { display: none; }
+  .ov-actions { margin-top: 12px; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #ovDirty { color: var(--accent); }
   .seg.posgrid { display: grid; grid-template-columns: repeat(3, 44px); gap: 6px; }
   .seg.posgrid button { padding: 0; height: 34px; font-size: 16px; }
   .seg { display: flex; gap: 6px; flex-wrap: wrap; }
   .seg button { background: rgba(255,255,255,.08); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
   .seg button.sel { background: var(--accent); color: #121212; border-color: transparent; }
   .ov input[type=range] { width: 100%; }
-  .ov-stage { padding: 24px; border-radius: 12px; border: 1px solid var(--line); background: #1b1b1b; overflow: hidden; }
+  .ov-stage { padding: 24px; border-radius: 12px; border: 1px solid var(--line); background: #1b1b1b; overflow: auto; max-height: 60vh; }
   .ov-prev { position: relative; outline: 1px dashed rgba(255,255,255,.35); overflow: hidden;
              background: repeating-conic-gradient(#2c2c2c 0 25%, #222 0 50%) 0 0 / 20px 20px; }
   .ov-prev iframe { position: absolute; left: 0; top: 0; border: 0; background: transparent;
@@ -215,12 +222,17 @@
         <p class="hint">여기서 저장하면 OBS에 띄워 둔 오버레이에 바로 반영돼요. 재생 화면 오른쪽 위의 <b>방송 연동</b>을 켜거나, 아래 '항상 방송에 보내기'를 켜면 곡이 표시돼요.</p>
         <div class="ov-grid">
           <div class="ov-fields">
-            <div class="ov-group"><h3>방송 연동</h3>
+            <div class="ov-tabs" id="ovTabs">
+              <button type="button" data-tab="size">크기·자리</button><button type="button" data-tab="look">배경</button>
+              <button type="button" data-tab="text">글자·항목</button><button type="button" data-tab="fx">효과</button>
+              <button type="button" data-tab="live">방송</button>
+            </div>
+            <div class="ov-group" data-tab="live"><h3>방송 연동</h3>
               <label class="check"><input type="checkbox" data-key="autoLive"> 관리자 계정으로 재생하면 항상 방송에 보내기</label>
               <p class="hint" style="margin:0">켜면 재생 화면의 '방송 연동' 버튼을 누르지 않아도 돼요. 다른 기기에서 관리자 계정으로 틀 때는 그 화면에서 버튼으로 잠깐 끌 수 있어요.</p>
             </div>
 
-            <div class="ov-group"><h3>카드 크기</h3>
+            <div class="ov-group" data-tab="size"><h3>카드 크기</h3>
               <div class="seg" data-key="widthMode">
                 <button type="button" data-v="fixed">고정 너비</button><button type="button" data-v="auto">제목에 맞춤</button>
               </div>
@@ -240,7 +252,7 @@
                 </div></label>
             </div>
 
-            <div class="ov-group"><h3>소스 안에서 카드 자리</h3>
+            <div class="ov-group" data-tab="size"><h3>소스 안에서 카드 자리</h3>
               <div class="ov-row" style="align-items:flex-start;gap:16px">
                 <div class="seg posgrid" data-key="pos">
                   <button type="button" data-v="tl" title="왼쪽 위">↖</button><button type="button" data-v="tc" title="가운데 위">↑</button><button type="button" data-v="tr" title="오른쪽 위">↗</button>
@@ -254,7 +266,7 @@
               <p class="hint" style="margin:0">'제목에 맞춤'일 때 카드가 이 자리를 기준으로 늘어나요.</p>
             </div>
 
-            <div class="ov-group"><h3>배경</h3>
+            <div class="ov-group" data-tab="look"><h3>배경</h3>
               <div class="seg" data-key="style">
                 <button type="button" data-v="theme">플리 색</button><button type="button" data-v="dark">어둡게</button>
                 <button type="button" data-v="light">밝게</button><button type="button" data-v="color">직접 고른 색</button>
@@ -267,7 +279,7 @@
                 <input type="range" data-key="radius" min="0" max="40" step="1"></label>
             </div>
 
-            <div class="ov-group"><h3>글자</h3>
+            <div class="ov-group" data-tab="text"><h3>글자</h3>
               <div class="seg" data-key="font">
                 <button type="button" data-v="gowun" style="font-family:'Gowun Dodum'">고운돋움</button>
                 <button type="button" data-v="noto" style="font-family:'Noto Sans KR';font-weight:700">본고딕</button>
@@ -279,7 +291,7 @@
                 <input type="text" data-key="labelText" maxlength="40" placeholder="♪ 지금 재생"></label>
             </div>
 
-            <div class="ov-group"><h3>보일 항목</h3>
+            <div class="ov-group" data-tab="text"><h3>보일 항목</h3>
               <label class="check"><input type="checkbox" data-key="label"> 위쪽 작은 글자</label>
               <label class="check"><input type="checkbox" data-key="artist"> 가수 이름</label>
               <label class="check"><input type="checkbox" data-key="playlist"> "Playlist : 제목"</label>
@@ -291,7 +303,7 @@
               <label class="check" id="ovEqRow"><input type="checkbox" data-key="eq"> 커버 위 재생 막대</label>
             </div>
 
-            <div class="ov-group"><h3>나타나고 사라질 때</h3>
+            <div class="ov-group" data-tab="fx"><h3>나타나고 사라질 때</h3>
               <label class="field"><span>효과 (곡이 바뀔 때도 같은 효과)</span>
                 <div class="seg" data-key="anim">
                   <button type="button" data-v="fade">페이드</button><button type="button" data-v="slide">슬라이드</button>
@@ -308,21 +320,25 @@
                 <input type="range" data-key="hideDelay" min="0" max="30" step="1"></label>
             </div>
 
-            <div class="ov-group"><h3>동작</h3>
+            <div class="ov-group" data-tab="live"><h3>동작</h3>
               <label class="check"><input type="checkbox" data-key="hidden"> 방송 화면에서 오버레이 숨기기</label>
             </div>
 
-            <div class="bar" style="margin-top:4px">
-              <button type="button" class="btn" id="ovReset">기본값으로</button>
-              <span style="flex:1"></span>
-              <button type="button" class="btn" id="ovClose">닫기</button>
-              <button type="button" class="btn primary" id="ovSave">저장</button>
-            </div>
           </div>
           <div class="ov-right">
             <div class="hint" style="margin-bottom:8px">미리보기 — 점선이 OBS 브라우저 소스 크기예요. 체크무늬는 방송에서 투명해요.</div>
-            <div class="ov-stage"><div class="ov-prev" id="ovPrev"><iframe id="ovFrame" title="오버레이 미리보기"></iframe></div></div>
+            <div class="ov-stage" id="ovStage"><div class="ov-prev" id="ovPrev"><iframe id="ovFrame" title="오버레이 미리보기"></iframe></div></div>
+            <div class="bar ov-actions">
+              <span class="hint" id="ovDirty"></span>
+              <span style="flex:1"></span>
+              <button type="button" class="btn" id="ovReset">기본값으로</button>
+              <button type="button" class="btn" id="ovClose">닫기</button>
+              <button type="button" class="btn primary" id="ovSave">저장</button>
+            </div>
             <div class="bar" style="margin-top:12px;gap:8px;flex-wrap:wrap;align-items:center">
+              <div class="seg" id="ovZoom">
+                <button type="button" data-v="real">실제 크기</button><button type="button" data-v="fit">화면에 맞춰 보기</button>
+              </div>
               <div class="seg" id="ovSrc">
                 <button type="button" data-v="live">지금 방송 곡</button><button type="button" data-v="demo">예시 곡</button>
               </div>
@@ -903,7 +919,7 @@ boot();
   $("ovUrl").value = overlayUrl;
 
   function draw() {
-    panel.querySelectorAll(".seg").forEach(seg => {
+    panel.querySelectorAll(".seg[data-key]").forEach(seg => {
       seg.querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.v === ov[seg.dataset.key]));
     });
     panel.querySelectorAll("input[data-key]").forEach(el => {
@@ -923,6 +939,7 @@ boot();
     $("ovAlignRow").classList.toggle("hidden", ov.widthMode === "auto");
     $("ovDurRow").classList.toggle("hidden", ov.anim === "none");
     $("ovDelayRow").classList.toggle("hidden", ov.pausedMode !== "hide");
+    drawDirty();
     preview();
   }
   function preview() {
@@ -930,9 +947,11 @@ boot();
   }
   // 미리보기를 추천 소스 크기로 맞추고, 칸보다 크면 줄여서 보여줌
   let rec = { w: 600, h: 160 };
+  let zoomFit = false;   // 기본은 실제 크기(1:1): 카드 크기를 바꾸면 미리보기도 그만큼 바뀜
   function fitFrame() {
-    const avail = $("ovPrev").parentElement.clientWidth - 48;
-    const k = avail > 0 ? Math.min(1, avail / rec.w) : 1;
+    const avail = $("ovStage").clientWidth - 48;
+    const k = zoomFit && avail > 0 ? Math.min(1, avail / rec.w) : 1;
+    document.querySelectorAll("#ovZoom button").forEach(b => b.classList.toggle("sel", (b.dataset.v === "fit") === zoomFit));
     frame.style.width = rec.w + "px"; frame.style.height = rec.h + "px";
     frame.style.transform = `scale(${k})`;
     $("ovPrev").style.width = Math.round(rec.w * k) + "px";
@@ -946,6 +965,24 @@ boot();
     fitFrame();
   });
   frame.addEventListener("load", () => setTimeout(preview, 300));
+  document.querySelectorAll("#ovZoom button").forEach(b => b.onclick = () => { zoomFit = b.dataset.v === "fit"; fitFrame(); });
+
+  // 옵션 탭
+  let tab = "size";
+  try { tab = localStorage.getItem("playlist-site:ov-tab") || "size"; } catch (e) {}
+  function drawTabs() {
+    document.querySelectorAll("#ovTabs button").forEach(b => b.classList.toggle("sel", b.dataset.tab === tab));
+    panel.querySelectorAll(".ov-group").forEach(g => g.classList.toggle("off", g.dataset.tab !== tab));
+  }
+  document.querySelectorAll("#ovTabs button").forEach(b => b.onclick = () => {
+    tab = b.dataset.tab; drawTabs();
+    try { localStorage.setItem("playlist-site:ov-tab", tab); } catch (e) {}
+  });
+  drawTabs();
+
+  // 저장 안 한 변경 표시
+  let savedJson = "";
+  const drawDirty = () => { $("ovDirty").textContent = JSON.stringify(ov) !== savedJson ? "저장 안 한 변경 있음" : ""; };
   window.addEventListener("resize", fitFrame);
 
   async function openPanel() {
@@ -962,14 +999,18 @@ boot();
     ov = { ...DEF, ...((data && data.settings) || {}) };
     if (data && data.settings && data.settings.pausedMode == null && data.settings.showPaused) ov.pausedMode = "show";
     delete ov.showPaused;
+    savedJson = JSON.stringify(ov);
     if (!frame.src) frame.src = "overlay.html?test=1&preview=1";
     draw();
     fitFrame();
   }
   $("ovBtn").onclick = openPanel;
-  $("ovClose").onclick = () => { panel.classList.add("hidden"); $("editorEmpty").classList.remove("hidden"); };
+  $("ovClose").onclick = () => {
+    if (JSON.stringify(ov) !== savedJson && !confirm("저장하지 않은 오버레이 변경이 있어요. 닫을까요?")) return;
+    panel.classList.add("hidden"); $("editorEmpty").classList.remove("hidden");
+  };
 
-  panel.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+  panel.querySelectorAll(".seg[data-key] button").forEach(b => b.onclick = () => {
     const key = b.closest(".seg").dataset.key;
     ov[key] = b.dataset.v;
     // 밝은 배경을 고르면 흰 글자가 안 보이니 글자 색을 같이 바꿔 줌 (반대도)
@@ -1024,6 +1065,7 @@ boot();
       .upsert({ id: 1, settings: ov, updated_at: new Date().toISOString() });
     btn.disabled = false;
     if (error) return toast("저장 실패: " + error.message, 7000);
+    savedJson = JSON.stringify(ov); drawDirty();
     toast("저장했어요. 방송 화면 오버레이에 바로 반영돼요.");
   };
   $("ovCopy").onclick = async () => {
