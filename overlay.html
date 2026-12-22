@@ -29,7 +29,7 @@
   .wrap.off { display: none; }
   .wrap.ghost { opacity: .35; }      /* 관리 페이지 미리보기에서 '숨기기'를 켠 경우 */
 
-  .card { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 18px 12px 12px;
+  .card { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 12px 18px 12px 12px;
           border-radius: var(--radius, 18px); overflow: hidden; max-width: 100%; flex: none;
           box-shadow: 0 8px 28px rgba(0,0,0,.28); color: var(--fg, #fff); font-family: var(--font);
           transform-origin: var(--origin, left bottom); transform: scale(calc(var(--scale, 1) * var(--hk, 1)));
@@ -46,6 +46,20 @@
   .anim-pop .card.show.swap { --hk: .6; }
   .pm-dim .card.show.paused:not(.swap) { opacity: .45; }
   .no-cover .card { padding-left: 18px; }
+  .row { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; }
+
+  /* 하단: 재생 바와 시간 */
+  .bottom { position: relative; display: flex; align-items: center; gap: 10px; font-size: 12px;
+            font-variant-numeric: tabular-nums; opacity: .9; }
+  .bottom.none, .no-bar.no-time .bottom { display: none; }
+  .bar { position: relative; flex: 1; height: var(--barh, 4px); border-radius: 99px; overflow: hidden; }
+  .bar::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: .25; }
+  .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 99px;
+               background: var(--barc, currentColor); }
+  .no-bar .bar { display: none; }
+  .no-bar .bottom .tr { margin-left: auto; }
+  .no-time .tl, .no-time .tr { display: none; }
+  .tl:empty { display: none; }
   .wrap.pv .card { max-width: none; }   /* 미리보기: 소스 크기에 막히지 않고 원래 크기를 재도록 */
   .fixed .card { width: var(--cardw, 440px); }
   .fixed .text { flex: 1; }
@@ -101,12 +115,17 @@
 <div class="wrap pos-bl" id="wrap">
   <div class="card" id="card">
     <div class="back"><div class="bg" id="bg"></div><div class="shade"></div></div>
-    <div class="cover"><div class="art" id="cover"></div><div class="eq"><i></i><i></i><i></i></div></div>
-    <div class="text">
-      <div class="label" id="label">♪ 지금 재생</div>
-      <div class="line title"><span id="title"></span></div>
-      <div class="line artist" id="artistLine"><span id="artist"></span></div>
-      <div class="line pl"><span id="pl"></span></div>
+    <div class="row">
+      <div class="cover"><div class="art" id="cover"></div><div class="eq"><i></i><i></i><i></i></div></div>
+      <div class="text">
+        <div class="label" id="label">♪ 지금 재생</div>
+        <div class="line title"><span id="title"></span></div>
+        <div class="line artist" id="artistLine"><span id="artist"></span></div>
+        <div class="line pl"><span id="pl"></span></div>
+      </div>
+    </div>
+    <div class="bottom none" id="bottom">
+      <span class="tl" id="tl"></span><div class="bar"><div class="fill" id="fill"></div></div><span class="tr" id="tr"></span>
     </div>
   </div>
 </div>
@@ -127,7 +146,8 @@ const DEFAULTS = { pos: "bl", scale: 1, margin: 16, style: "theme", color: "#2b2
                    font: "gowun", fg: "#ffffff", label: true, labelText: "♪ 지금 재생",
                    cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
                    maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left",
-                   coverSize: 92, anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
+                   coverSize: 92, progress: true, time: true, timeFormat: "remain", barHeight: 4,
+                   barColorMode: "text", barColor: "#ffffff", anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
 const POS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"];
 const FONTS = { gowun: "'Gowun Dodum'", noto: "'Noto Sans KR'", dohyeon: "'Do Hyeon'", jua: "'Jua'" };
 const STYLES = ["theme", "dark", "light", "color", "none"];
@@ -172,6 +192,8 @@ function applyOptions() {
     opts.widthMode === "auto" ? "" : "fixed",
     opts.overflow === "ellipsis" ? "ell" : "",
     opts.align === "center" ? "center" : "",
+    opts.progress ? "" : "no-bar",
+    opts.time ? "" : "no-time",
     "anim-" + (["fade", "slide", "pop", "none"].includes(opts.anim) ? opts.anim : "slide"),
     pos[0] === "t" ? "from-top" : "",
     "pm-" + opts.pausedMode,
@@ -187,6 +209,9 @@ function applyOptions() {
   card.style.setProperty("--maxw", num(opts.maxWidth, 200, 1200, 560) + "px");
   card.style.setProperty("--dur", num(opts.animDur, 0.1, 2, 0.45) + "s");
   card.style.setProperty("--cover", num(opts.coverSize, 40, 240, 92) + "px");
+  card.style.setProperty("--barh", num(opts.barHeight, 2, 12, 4) + "px");
+  if (opts.barColorMode === "custom") card.style.setProperty("--barc", hex(opts.barColor, "#ffffff"));
+  else card.style.removeProperty("--barc");
   card.style.setProperty("--cardw", num(opts.width, 200, 1600, 440) + "px");
   $("label").textContent = String(opts.labelText ?? DEFAULTS.labelText).slice(0, 40);
   shownKey = "";       // 글꼴·너비가 바뀌면 제목 흐름을 다시 계산
@@ -200,9 +225,15 @@ async function loadSettings() {
 window.addEventListener("message", e => {
   if (e.origin !== location.origin || !e.data) return;
   if (e.data.type === "overlay-source") { useLive = !!e.data.live; pick(); return; }
-  if (e.data.type === "overlay-play") { useLive = false; demoState.is_playing = !!e.data.playing; pick(); return; }
+  if (e.data.type === "overlay-play") {
+    useLive = false;
+    demoState.position = curPos(demoState); demoState.updated_at = new Date().toISOString();
+    demoState.is_playing = !!e.data.playing; pick(); return;
+  }
   if (e.data.type === "overlay-next") {
     useLive = false; demoState.is_playing = true;
+    demoState.position = 0; demoState.duration = 180 + Math.round(Math.random() * 90);
+    demoState.updated_at = new Date().toISOString();
     const demo = ["아이유 - 가을 아침", "잔나비 - 뜨거운 여름밤은 가고 남은 건 볼품없지만", "이문세 - 가을이 오면"];
     demoState.track_name = demo[(demo.indexOf(demoState.track_name) + 1) % demo.length]; pick(); return;
   }
@@ -214,7 +245,7 @@ window.addEventListener("message", e => {
 let state = null;               // 지금 보여주는 곡 (실제 방송 곡 또는 예시 곡)
 let liveState = null;           // now_playing 한 줄 (실제 방송 곡)
 let demoState = { playlist_id: null, playlist_title: "가을맞이", track_name: "아이유 - 가을 아침",
-                  is_playing: true, updated_at: new Date().toISOString() };
+                  is_playing: true, position: 62, duration: 215, updated_at: new Date().toISOString() };
 let useLive = PREVIEW;          // 관리 페이지 미리보기는 기본으로 실제 방송 곡을 보여줌
 const fresh = s => !!s && !!s.track_name && Date.now() - new Date(s.updated_at).getTime() <= STALE_MS;
 
@@ -290,10 +321,36 @@ async function render() {
   $("cover").style.backgroundImage = info.cover ? `url("${info.cover}")` : "";
   $("bg").style.backgroundImage = (info.bg || info.cover) ? `url("${info.bg || info.cover}")` : "";
 
+  tick();
   card.classList.remove("swap");
   card.classList.add("show");
   requestAnimationFrame(fitAll);
 }
+
+/* 재생 바·시간: 보낸 순간의 위치 + 그 뒤로 흐른 시간 */
+function curPos(s) {
+  if (!s || !(s.duration > 0)) return 0;
+  let p = +s.position || 0;
+  if (s.is_playing) p += (Date.now() - new Date(s.updated_at).getTime()) / 1000;
+  return Math.max(0, Math.min(s.duration, p));
+}
+const mmss = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = t % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+function tick() {
+  const s = state, has = !!s && s.duration > 0;
+  $("bottom").classList.toggle("none", !has);
+  if (!has) return;
+  if (s === demoState && s.is_playing && curPos(s) >= s.duration) {   // 예시 곡은 끝나면 처음부터
+    s.position = 0; s.updated_at = new Date().toISOString();
+  }
+  const p = curPos(s), d = s.duration;
+  $("fill").style.width = (p / d * 100).toFixed(2) + "%";
+  const f = opts.timeFormat;
+  if (f === "both") { $("tl").textContent = mmss(p); $("tr").textContent = mmss(d); }
+  else if (f === "elapsed") { $("tl").textContent = ""; $("tr").textContent = mmss(p) + " / " + mmss(d); }
+  else { $("tl").textContent = ""; $("tr").textContent = "-" + mmss(d - p); }
+}
+setInterval(tick, 250);
 
 /* 넘치는 줄은 흐르게: 처음 2.5초 멈춤 → 초당 40px로 끝까지 → 1.5초 멈춤 → 살짝 사라졌다 처음으로 */
 const SPEED = 40, HOLD_START = 2500, HOLD_END = 1500, FADE = 350;

@@ -113,8 +113,8 @@
   .ov-row { display: flex; gap: 10px; align-items: center; }
   .ov-row input[type=color] { width: 44px; height: 32px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: none; cursor: pointer; }
   .ov-right { position: sticky; top: 12px; min-width: 0; }
-  .ov-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
-  .ov-tabs button { background: none; border: 0; border-radius: 8px; padding: 7px 9px; cursor: pointer; font-size: 14px; opacity: .65; }
+  .ov-tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  .ov-tabs button { background: none; border: 0; border-radius: 8px; padding: 7px 7px; cursor: pointer; font-size: 14px; opacity: .65; }
   .ov-tabs button:hover { opacity: 1; background: rgba(255,255,255,.06); }
   .ov-tabs button.sel { opacity: 1; background: rgba(255,255,255,.12); }
   .ov-group.off { display: none; }
@@ -224,7 +224,8 @@
           <div class="ov-fields">
             <div class="ov-tabs" id="ovTabs">
               <button type="button" data-tab="size">크기·자리</button><button type="button" data-tab="look">배경</button>
-              <button type="button" data-tab="text">글자·항목</button><button type="button" data-tab="fx">효과</button>
+              <button type="button" data-tab="text">글자</button><button type="button" data-tab="bar">재생 바</button>
+              <button type="button" data-tab="fx">효과</button>
               <button type="button" data-tab="live">방송</button>
             </div>
             <div class="ov-group" data-tab="live"><h3>방송 연동</h3>
@@ -303,6 +304,26 @@
               </div>
               <label class="check" id="ovSpinRow"><input type="checkbox" data-key="spin"> 동그란 커버 돌리기 (LP처럼)</label>
               <label class="check" id="ovEqRow"><input type="checkbox" data-key="eq"> 커버 위 재생 막대</label>
+            </div>
+
+            <div class="ov-group" data-tab="bar"><h3>재생 바·시간</h3>
+              <label class="check"><input type="checkbox" data-key="progress"> 재생 바 보이기</label>
+              <label class="check"><input type="checkbox" data-key="time"> 시간 보이기</label>
+              <label class="field" id="ovTimeFmtRow"><span>시간 표시</span>
+                <div class="seg" data-key="timeFormat">
+                  <button type="button" data-v="remain">남은 시간 -1:23</button><button type="button" data-v="elapsed">1:02 / 3:45</button>
+                  <button type="button" data-v="both">양쪽에 1:02 ··· 3:45</button>
+                </div></label>
+              <label class="field" id="ovBarHRow"><span>바 두께 <b data-out="barHeight"></b></span>
+                <input type="range" data-key="barHeight" min="2" max="12" step="1"></label>
+              <label class="field" id="ovBarCRow"><span>바 색</span>
+                <div class="ov-row">
+                  <div class="seg" data-key="barColorMode">
+                    <button type="button" data-v="text">글자 색과 같게</button><button type="button" data-v="custom">직접 고르기</button>
+                  </div>
+                  <input type="color" data-key="barColor" id="ovBarColor">
+                </div></label>
+              <p class="hint" style="margin:0">재생 화면이 보내 준 위치를 기준으로 오버레이가 스스로 바를 움직여요. 위치를 옮기면 0.5초 뒤 맞춰져요.</p>
             </div>
 
             <div class="ov-group" data-tab="fx"><h3>나타나고 사라질 때</h3>
@@ -908,11 +929,12 @@ boot();
                 font: "gowun", fg: "#ffffff", label: true, labelText: "♪ 지금 재생",
                 cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
                 maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left",
-                coverSize: 92, anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
+                coverSize: 92, progress: true, time: true, timeFormat: "remain", barHeight: 4,
+                barColorMode: "text", barColor: "#ffffff", anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
   const POS_NAME = { tl: "왼쪽 위", tc: "가운데 위", tr: "오른쪽 위", ml: "왼쪽 가운데", mc: "정중앙",
                      mr: "오른쪽 가운데", bl: "왼쪽 아래", bc: "가운데 아래", br: "오른쪽 아래" };
   const FMT = { scale: v => "×" + Number(v).toFixed(2), margin: v => v + "px", maxWidth: v => v + "px",
-                bgOpacity: v => Math.round(v * 100) + "%", radius: v => v + "px", width: v => v + "px", coverSize: v => v + "px", animDur: v => Number(v).toFixed(2) + "초",
+                bgOpacity: v => Math.round(v * 100) + "%", radius: v => v + "px", width: v => v + "px", coverSize: v => v + "px", barHeight: v => v + "px", animDur: v => Number(v).toFixed(2) + "초",
                 hideDelay: v => +v ? v + "초 뒤" : "바로" };
   let ov = { ...DEF };
   const panel = $("ovPanel");
@@ -935,6 +957,10 @@ boot();
     $("ovOpRow").classList.toggle("hidden", ov.style === "none");
     $("ovShape").classList.toggle("hidden", !ov.cover);
     $("ovCoverRow").classList.toggle("hidden", !ov.cover);
+    $("ovTimeFmtRow").classList.toggle("hidden", !ov.time);
+    $("ovBarHRow").classList.toggle("hidden", !ov.progress);
+    $("ovBarCRow").classList.toggle("hidden", !ov.progress);
+    $("ovBarColor").classList.toggle("hidden", ov.barColorMode !== "custom");
     $("ovSpinRow").classList.toggle("hidden", !ov.cover || ov.coverShape !== "round");
     $("ovEqRow").classList.toggle("hidden", !ov.cover);
     $("ovWidthRow").classList.toggle("hidden", ov.widthMode === "auto");

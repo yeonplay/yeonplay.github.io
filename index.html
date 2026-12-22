@@ -404,7 +404,14 @@ function goNext() {
 function goPrev() {
   const i = player.getPlaylistIndex();
   if (i > 0) player.playVideoAt(i - 1);
-  else player.seekTo(0, true);
+  else { player.seekTo(0, true); sendAfterSeek(); }
+}
+/** 재생 위치를 옮긴 뒤 오버레이 재생 바도 맞춤 */
+function sendAfterSeek() {
+  setTimeout(() => {
+    if (typeof liveSend === "function" && ytReady)
+      liveSend(player.getPlayerState() === YT.PlayerState.PLAYING, true);
+  }, 500);
 }
 
 function playTrack(i) {
@@ -470,7 +477,7 @@ function onState(e) {
   if (i !== lastIdx) highlight(i);
   const d = player.getVideoData();
   if (d && d.title) $("now").textContent = "지금 재생: " + (d.author ? d.author.replace(/ - Topic$/, "") + " - " : "") + d.title;
-  if (playing) liveSend(true);
+  if (playing) liveSend(true, true);   // 다시 재생·버퍼링 끝날 때마다 위치를 맞춤
   else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) liveSend(false);
 }
 function onError(e) {
@@ -502,6 +509,7 @@ seek.addEventListener("input", () => {
 seek.addEventListener("change", () => {
   if (ytReady) player.seekTo(seek.value / 1000 * (player.getDuration() || 0), true);
   seeking = false;
+  sendAfterSeek();
 });
 setInterval(() => {
   if (!ytReady || !current || seeking || !player.getDuration) return;
@@ -633,8 +641,16 @@ function liveSend(playing, force) {
   let row;
   if (current) {
     const vid = (player.getVideoData() || {}).video_id || null;
+    // 재생 위치·곡 길이도 같이 보냄 (오버레이가 이 값과 보낸 시각으로 재생 바를 계속 움직임)
+    const dur = player.getDuration ? (player.getDuration() || 0) : 0;
+    const pos = player.getCurrentTime ? (player.getCurrentTime() || 0) : 0;
     row = { id: 1, playlist_id: current.id, playlist_title: current.title, track_name: nowTrackName(),
-            video_id: vid, is_playing: !!playing };
+            video_id: vid, is_playing: !!playing,
+            position: Math.round(pos * 10) / 10, duration: Math.round(dur * 10) / 10 };
+    // 곡이 막 시작해서 길이를 아직 모르면 조금 뒤에 한 번 더
+    if (playing && !dur) setTimeout(() => {
+      if (player.getPlayerState() === YT.PlayerState.PLAYING) liveSend(true, true);
+    }, 1500);
   } else if (lastPayload) {
     row = { ...lastPayload, is_playing: false };
   } else return;
