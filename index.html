@@ -668,6 +668,8 @@ function liveSend(playing, force) {
   } else if (lastPayload) {
     row = { ...lastPayload, is_playing: false };
   } else return;
+  // 곡을 넘기는 순간에는 플레이어가 곡 정보 없이 '정지'를 잠깐 알림 → 이름이 빈 신호는 보내지 않음
+  if (!row.track_name || !row.track_name.trim()) return;
   const key = [row.playlist_id, row.video_id, row.is_playing].join("|");
   if (!force && key === lastSent) return;
   lastSent = key;

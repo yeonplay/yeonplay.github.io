@@ -259,6 +259,8 @@ let liveState = null;           // now_playing 한 줄 (실제 방송 곡)
 let demoState = { playlist_id: null, playlist_title: "가을맞이", track_name: "아이유 - 가을 아침",
                   is_playing: true, position: 62, duration: 215, updated_at: new Date().toISOString() };
 let useLive = PREVIEW;          // 관리 페이지 미리보기는 기본으로 실제 방송 곡을 보여줌
+/** 곡 이름이 빈 신호(곡을 넘기는 순간 잠깐 오는 것)는 무시하고 지금 카드를 유지 */
+const keepRow = r => !!(r.track_name && r.track_name.trim()) || !liveState || !liveState.track_name;
 const fresh = s => !!s && !!s.track_name && Date.now() - new Date(s.updated_at).getTime() <= STALE_MS;
 
 /** 보여줄 곡 고르기: 테스트 모드면 예시 곡, 단 미리보기에서 실제 곡이 있으면 실제 곡 */
@@ -480,7 +482,7 @@ function reportSize() {
 
 async function load() {
   const { data, error } = await db.from("now_playing").select("*").eq("id", 1).maybeSingle();
-  if (!error && data) { liveState = data; pick(); }
+  if (!error && data && keepRow(data)) { liveState = data; pick(); }
 }
 
 applyOptions();
@@ -498,7 +500,7 @@ if (!TEST || PREVIEW) {
   // 실시간 알림: 곡이 바뀌거나 옵션을 바꾸면 바로 반영 (미리보기는 옵션을 관리 페이지에서 바로 받음)
   const ch = db.channel("now-playing")
     .on("postgres_changes", { event: "*", schema: "public", table: "now_playing" }, payload => {
-      if (payload.new && payload.new.id === 1) { liveState = payload.new; pick(); }
+      if (payload.new && payload.new.id === 1 && keepRow(payload.new)) { liveState = payload.new; pick(); }
     });
   if (!PREVIEW) ch.on("postgres_changes", { event: "*", schema: "public", table: "overlay_settings" }, payload => {
     if (payload.new && payload.new.id === 1) { saved = payload.new.settings || {}; applyOptions(); }
