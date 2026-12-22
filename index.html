@@ -598,6 +598,8 @@ $("homeView").classList.add("active");
    overlay.html 이 그걸 실시간으로 받아서 방송 화면에 보여줘요. */
 const LIVE_KEY = "playlist-site:live";
 let isAdmin = false, liveOn = false, lastSent = "", lastPayload = null;
+let autoLive = false;          // 관리 페이지 'OBS 오버레이 설정'에서 '항상 방송에 보내기'를 켠 경우
+const LIVE_OFF_KEY = "playlist-site:live-off";   // 자동일 때 이 창에서만 잠깐 끈 상태
 
 async function initLive() {
   try {
@@ -607,13 +609,17 @@ async function initLive() {
     if (!r.data) return;
     isAdmin = true;
     try { liveOn = localStorage.getItem(LIVE_KEY) === "1"; } catch (e) {}
+    const o = await db.from("overlay_settings").select("settings").eq("id", 1).maybeSingle();
+    autoLive = !!(o.data && o.data.settings && o.data.settings.autoLive);
+    if (autoLive) { try { liveOn = sessionStorage.getItem(LIVE_OFF_KEY) !== "1"; } catch (e) { liveOn = true; } }
     $("liveBtn").classList.remove("hidden");
     drawLive();
   } catch (e) { /* 연동은 부가 기능이라 실패해도 재생에는 영향 없음 */ }
 }
 function drawLive() {
   $("liveBtn").classList.toggle("on", liveOn);
-  $("liveBtn").querySelector("span").textContent = liveOn ? "방송 연동 중" : "방송 연동 꺼짐";
+  $("liveBtn").querySelector("span").textContent =
+    liveOn ? (autoLive ? "방송 연동 중 (자동)" : "방송 연동 중") : "방송 연동 꺼짐";
 }
 function nowTrackName() {
   const i = currentTrackIndex();
@@ -643,7 +649,10 @@ function liveSend(playing, force) {
 $("liveBtn").onclick = () => {
   if (liveOn) liveSend(false, true);           // 끄기 전에 오버레이 숨김
   liveOn = !liveOn;
-  try { localStorage.setItem(LIVE_KEY, liveOn ? "1" : "0"); } catch (e) {}
+  try {
+    if (autoLive) sessionStorage.setItem(LIVE_OFF_KEY, liveOn ? "0" : "1");   // 자동이면 이 창에서만
+    else localStorage.setItem(LIVE_KEY, liveOn ? "1" : "0");
+  } catch (e) {}
   drawLive();
   if (liveOn && ytReady && player.getPlayerState() === YT.PlayerState.PLAYING) liveSend(true, true);
   toast(liveOn ? "방송 연동을 켰어요. 곡이 바뀌면 오버레이에 표시돼요." : "방송 연동을 껐어요.", 2500);

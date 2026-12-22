@@ -10,11 +10,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@500;700&family=Do+Hyeon&family=Jua&display=swap" rel="stylesheet">
 <!--
   OBS 오버레이: 지금 재생 중인 곡
-  OBS → 소스 추가 → 브라우저 → URL에 이 페이지 주소, 너비 1920 / 높이 1080 (방송 화면 크기)
+  OBS → 소스 추가 → 브라우저 → URL에 이 페이지 주소, 너비·높이는 관리 페이지에 나오는 추천 크기
   옵션은 관리 페이지의 'OBS 오버레이 설정'에서 바꾸면 방송 중에도 바로 반영돼요.
   주소 뒤에 붙이면 그 값이 우선해요 (& 로 여러 개):
     ?test=1          예시 곡을 항상 보여줌 (위치·크기 맞출 때)
-    &pos=bl          카드 위치: tl tc tr / ml mc mr / bl bc br  (t위 m가운데 b아래, l왼쪽 c가운데 r오른쪽)
+    &pos=bl          소스 안에서 카드를 붙일 자리: tl tc tr / ml mc mr / bl bc br
     &scale=1.2       크기 배율
     &style=dark      배경: theme(플리 색) dark light none
     &label=0         "지금 재생" 글자 숨기기
@@ -30,13 +30,24 @@
   .wrap.ghost { opacity: .35; }      /* 관리 페이지 미리보기에서 '숨기기'를 켠 경우 */
 
   .card { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 18px 12px 12px;
-          border-radius: var(--radius, 18px); overflow: hidden; max-width: 100%;
+          border-radius: var(--radius, 18px); overflow: hidden; max-width: 100%; flex: none;
           box-shadow: 0 8px 28px rgba(0,0,0,.28); color: var(--fg, #fff); font-family: var(--font);
-          transform-origin: var(--origin, left bottom); transform: scale(var(--scale, 1));
-          opacity: 0; top: 12px; transition: opacity .45s ease, top .45s ease; }
-  .card.show { opacity: 1; top: 0; }
-  .card.swap { opacity: 0; top: 6px; transition-duration: .25s; }
+          transform-origin: var(--origin, left bottom); transform: scale(calc(var(--scale, 1) * var(--hk, 1)));
+          opacity: 0; top: var(--hy, 0px);
+          transition: opacity var(--dur, .45s) ease, top var(--dur, .45s) ease, transform var(--dur, .45s) var(--ease, ease); }
+  .card.show { opacity: 1; top: 0; --hk: 1; }
+  /* 나타남·사라짐 효과: 숨은 상태의 모양을 정함 (곡이 바뀔 때도 같은 효과) */
+  .anim-slide .card { --hy: 18px; }
+  .anim-slide.from-top .card { --hy: -18px; }
+  .anim-pop .card { --hk: .6; --ease: cubic-bezier(.34, 1.56, .64, 1); }
+  .anim-pop .card.show { --hk: 1; }
+  .anim-none .card { transition: none; }
+  .card.show.swap { opacity: 0; top: var(--hy, 0px); }
+  .anim-pop .card.show.swap { --hk: .6; }
+  .pm-dim .card.show.paused:not(.swap) { opacity: .45; }
   .no-cover .card { padding-left: 18px; }
+  .fixed .card { width: var(--cardw, 440px); }
+  .fixed .text { flex: 1; }
 
   /* 배경 (진하기는 --bgop) */
   .back { position: absolute; inset: 0; opacity: var(--bgop, 1); }
@@ -69,15 +80,19 @@
   .text { position: relative; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .label { font-size: 12px; letter-spacing: 1px; opacity: .8; }
   .no-label .label { display: none; }
-  .title-box { overflow: hidden; max-width: var(--maxw, 560px); }
-  .title { font-size: 24px; white-space: nowrap; display: inline-block; }
+  /* 한 줄씩: 넘치면 흐르기(.run) 또는 … (.ell) */
+  .line { overflow: hidden; white-space: nowrap; max-width: var(--maxw, 560px); }
+  .fixed .line { max-width: none; }
+  .center .line { text-align: center; }
+  .line > span { display: inline-block; will-change: transform; }
+  .ell .line { text-overflow: ellipsis; }
+  .ell .line > span { display: inline; }
+  .title { font-size: 24px; }
   .st-theme .title, .st-dark .title, .st-color .title { text-shadow: 0 1px 6px rgba(0,0,0,.25); }
   .f-noto .title { font-weight: 700; }
-  .title.marquee { animation: marquee var(--dur, 12s) linear infinite; padding-right: 60px; }
-  @keyframes marquee { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--shift)); } }
-  .artist { font-size: 15px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: var(--maxw, 560px); }
+  .artist { font-size: 15px; opacity: .9; }
   .no-artist .artist { display: none !important; }
-  .pl { font-size: 12px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: var(--maxw, 560px); }
+  .pl { font-size: 12px; opacity: .7; }
   .no-pl .pl { display: none; }
 </style>
 </head>
@@ -88,9 +103,9 @@
     <div class="cover"><div class="art" id="cover"></div><div class="eq"><i></i><i></i><i></i></div></div>
     <div class="text">
       <div class="label" id="label">♪ 지금 재생</div>
-      <div class="title-box"><span class="title" id="title"></span></div>
-      <div class="artist" id="artist"></div>
-      <div class="pl" id="pl"></div>
+      <div class="line title"><span id="title"></span></div>
+      <div class="line artist" id="artistLine"><span id="artist"></span></div>
+      <div class="line pl"><span id="pl"></span></div>
     </div>
   </div>
 </div>
@@ -110,7 +125,8 @@ const STALE_MS = 150 * 1000;          // 재생 화면이 2분 30초 동안 신�
 const DEFAULTS = { pos: "bl", scale: 1, margin: 16, style: "theme", color: "#2b2b2b", bgOpacity: 1, radius: 18,
                    font: "gowun", fg: "#ffffff", label: true, labelText: "♪ 지금 재생",
                    cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
-                   maxWidth: 560, showPaused: false, hidden: false };
+                   maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left",
+                   anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
 const POS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"];
 const FONTS = { gowun: "'Gowun Dodum'", noto: "'Noto Sans KR'", dohyeon: "'Do Hyeon'", jua: "'Jua'" };
 const STYLES = ["theme", "dark", "light", "color", "none"];
@@ -122,7 +138,7 @@ function fromUrl() {
   if (parseFloat(q.get("scale")) > 0) o.scale = parseFloat(q.get("scale"));
   if (STYLES.includes(q.get("style"))) o.style = q.get("style");
   if (q.get("label") === "0") o.label = false;
-  if (q.get("paused") === "show") o.showPaused = true;
+  if (q.get("paused") === "show") o.pausedMode = "show";
   return o;
 }
 const num = (v, lo, hi, d) => { v = parseFloat(v); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
@@ -130,6 +146,8 @@ const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v || "") ? v : d;
 let opts = { ...DEFAULTS };
 function applyOptions() {
   opts = { ...DEFAULTS, ...saved, ...(PREVIEW ? {} : fromUrl()) };
+  if (saved.pausedMode == null && saved.showPaused) opts.pausedMode = "show";   // 예전 설정 호환
+  if (!["hide", "dim", "show"].includes(opts.pausedMode)) opts.pausedMode = "hide";
   const pos = POS.includes(opts.pos) ? opts.pos : "bl";
   const V = { t: "flex-start", m: "center", b: "flex-end" }, H = { l: "flex-start", c: "center", r: "flex-end" };
   const OV = { t: "top", m: "center", b: "bottom" }, OH = { l: "left", c: "center", r: "right" };
@@ -150,6 +168,12 @@ function applyOptions() {
     opts.eq ? "" : "no-eq",
     opts.artist ? "" : "no-artist",
     opts.playlist ? "" : "no-pl",
+    opts.widthMode === "auto" ? "" : "fixed",
+    opts.overflow === "ellipsis" ? "ell" : "",
+    opts.align === "center" ? "center" : "",
+    "anim-" + (["fade", "slide", "pop", "none"].includes(opts.anim) ? opts.anim : "slide"),
+    pos[0] === "t" ? "from-top" : "",
+    "pm-" + opts.pausedMode,
   ].filter(Boolean).join(" ");
 
   card.style.setProperty("--origin", OH[pos[1]] + " " + OV[pos[0]]);
@@ -160,6 +184,8 @@ function applyOptions() {
   card.style.setProperty("--fg", hex(opts.fg, "#ffffff"));
   card.style.setProperty("--font", (FONTS[opts.font] || FONTS.gowun) + ", 'Apple SD Gothic Neo', sans-serif");
   card.style.setProperty("--maxw", num(opts.maxWidth, 200, 1200, 560) + "px");
+  card.style.setProperty("--dur", num(opts.animDur, 0.1, 2, 0.45) + "s");
+  card.style.setProperty("--cardw", num(opts.width, 200, 1600, 440) + "px");
   $("label").textContent = String(opts.labelText ?? DEFAULTS.labelText).slice(0, 40);
   shownKey = "";       // 글꼴·너비가 바뀌면 제목 흐름을 다시 계산
   render();
@@ -170,12 +196,19 @@ async function loadSettings() {
 }
 // 관리 페이지 미리보기: 저장 전 값을 바로 보여줌
 window.addEventListener("message", e => {
-  if (e.origin !== location.origin || !e.data || e.data.type !== "overlay-settings") return;
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.type === "overlay-play" && state) { state.is_playing = !!e.data.playing; render(); return; }
+  if (e.data.type === "overlay-next" && state) {
+    const demo = ["아이유 - 가을 아침", "잔나비 - 뜨거운 여름밤은 가고 남은 건 볼품없지만", "이문세 - 가을이 오면"];
+    state.track_name = demo[(demo.indexOf(state.track_name) + 1) % demo.length]; render(); return;
+  }
+  if (e.data.type !== "overlay-settings") return;
   saved = e.data.settings || {};
   applyOptions();
 });
 
 let state = null;               // now_playing 한 줄
+let hideTimer = null, hideDue = false;
 const plCache = new Map();      // playlist_id → { cover, bg }
 
 async function playlistInfo(id) {
@@ -196,47 +229,88 @@ function split(name) {
 
 function isVisible(s) {
   if (!s || !s.track_name) return false;
-  if (TEST) return true;
-  if (Date.now() - new Date(s.updated_at).getTime() > STALE_MS) return false;
-  return s.is_playing || opts.showPaused;
+  if (!TEST && Date.now() - new Date(s.updated_at).getTime() > STALE_MS) return false;
+  return s.is_playing || opts.pausedMode !== "hide";
 }
 
 async function render() {
   const card = $("card");
   const visible = isVisible(state);
-  card.classList.toggle("paused", !!state && !state.is_playing && !TEST);
-  if (!visible) { card.classList.remove("show"); shownKey = ""; return; }
+  card.classList.toggle("paused", !!state && !state.is_playing);
+  if (!visible) {
+    // 일시정지로 사라질 때는 정해 둔 시간만큼 기다렸다가 (곡 사이 잠깐 멈춤에도 깜빡이지 않게)
+    const pausedOnly = !!state && !!state.track_name && !state.is_playing &&
+                       (TEST || Date.now() - new Date(state.updated_at).getTime() <= STALE_MS);
+    const delay = num(opts.hideDelay, 0, 60, 3) * 1000;
+    if (pausedOnly && delay > 0 && card.classList.contains("show") && !hideDue) {
+      if (!hideTimer) hideTimer = setTimeout(() => { hideTimer = null; hideDue = true; render(); }, delay);
+      return;
+    }
+    clearTimeout(hideTimer); hideTimer = null; hideDue = false;
+    card.classList.remove("show"); shownKey = ""; return;
+  }
+  clearTimeout(hideTimer); hideTimer = null; hideDue = false;
 
   const key = state.playlist_id + "|" + state.track_name;
   if (key === shownKey) { card.classList.add("show"); return; }
   const changing = !!shownKey;
   shownKey = key;
   const info = await playlistInfo(state.playlist_id);
-  if (changing) { card.classList.add("swap"); await new Promise(r => setTimeout(r, 260)); }
+  if (changing && opts.anim !== "none") {
+    card.classList.add("swap");
+    await new Promise(r => setTimeout(r, num(opts.animDur, 0.1, 2, 0.45) * 1000 * 0.7));
+  }
 
   const { artist, title } = split(state.track_name);
   $("title").textContent = title;
   $("artist").textContent = artist;
-  $("artist").style.display = artist ? "" : "none";
+  $("artistLine").style.display = artist ? "" : "none";
   $("pl").textContent = state.playlist_title ? "Playlist : " + state.playlist_title : "";
   $("cover").style.backgroundImage = info.cover ? `url("${info.cover}")` : "";
   $("bg").style.backgroundImage = (info.bg || info.cover) ? `url("${info.bg || info.cover}")` : "";
 
   card.classList.remove("swap");
   card.classList.add("show");
-  requestAnimationFrame(fitTitle);
+  requestAnimationFrame(fitAll);
 }
 
-/* 곡 제목이 길면 천천히 옆으로 흘러가게 */
-function fitTitle() {
-  const t = $("title"), box = t.parentElement;
-  t.classList.remove("marquee");
-  const over = t.scrollWidth - box.clientWidth;
-  if (over > 4) {
-    t.style.setProperty("--shift", -(over + 20) + "px");
-    t.style.setProperty("--dur", Math.max(8, over / 25) + "s");
-    t.classList.add("marquee");
-  }
+/* 넘치는 줄은 흐르게: 처음 2.5초 멈춤 → 초당 40px로 끝까지 → 1.5초 멈춤 → 살짝 사라졌다 처음으로 */
+const SPEED = 40, HOLD_START = 2500, HOLD_END = 1500, FADE = 350;
+function fitAll() {
+  document.querySelectorAll(".line > span").forEach(sp => {
+    sp.getAnimations().forEach(an => an.cancel());
+    if (opts.overflow === "ellipsis") return;
+    const box = sp.parentElement;
+    if (box.offsetParent === null) return;           // 숨긴 줄
+    const over = sp.scrollWidth - box.clientWidth;
+    if (over <= 2) return;
+    const move = over / SPEED * 1000;
+    const T = HOLD_START + move + HOLD_END + FADE * 2;
+    const o = x => x / T;
+    sp.animate([
+      { offset: 0, transform: "translateX(0)", opacity: 1 },
+      { offset: o(HOLD_START), transform: "translateX(0)", opacity: 1 },
+      { offset: o(HOLD_START + move), transform: `translateX(${-over}px)`, opacity: 1 },
+      { offset: o(HOLD_START + move + HOLD_END), transform: `translateX(${-over}px)`, opacity: 1 },
+      { offset: o(HOLD_START + move + HOLD_END + FADE), transform: `translateX(${-over}px)`, opacity: 0 },
+      { offset: o(HOLD_START + move + HOLD_END + FADE) + 0.0001, transform: "translateX(0)", opacity: 0 },
+      { offset: 1, transform: "translateX(0)", opacity: 1 },
+    ], { duration: T, iterations: Infinity, easing: "linear" });
+  });
+  reportSize();
+}
+
+/* 관리 페이지 미리보기에 OBS 소스 추천 크기를 알려줌 */
+function reportSize() {
+  if (!PREVIEW || window.parent === window) return;
+  const card = $("card"), text = card.querySelector(".text");
+  const sc = num(opts.scale, 0.4, 2.5, 1), m = num(opts.margin, 0, 300, 16);
+  // 제목에 맞춤이면 가장 긴 제목(최대 너비)일 때 기준
+  const w = opts.widthMode === "auto"
+    ? card.offsetWidth - text.offsetWidth + num(opts.maxWidth, 200, 1200, 560)
+    : card.offsetWidth;
+  const size = { w: Math.ceil(w * sc + m * 2), h: Math.ceil(card.offsetHeight * sc + m * 2) };
+  window.parent.postMessage({ type: "overlay-size", ...size }, location.origin);
 }
 
 async function load() {
@@ -245,7 +319,7 @@ async function load() {
 }
 
 applyOptions();
-if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(fitTitle));
+if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(fitAll));
 if (!PREVIEW) loadSettings();
 
 if (TEST) {
