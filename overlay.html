@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Now Playing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" rel="stylesheet">
+<!--
+  OBS 오버레이: 지금 재생 중인 곡
+  OBS → 소스 추가 → 브라우저 → URL에 이 페이지 주소, 너비 720 / 높이 200 정도
+  주소 뒤에 붙이는 옵션 (& 로 여러 개):
+    ?test=1          예시 곡을 항상 보여줌 (위치·크기 맞출 때)
+    &pos=bl          카드 위치: bl(왼쪽 아래, 기본) br tl tr
+    &scale=1.2       크기 배율
+    &style=dark      배경을 플리 색 대신 어두운 반투명으로
+    &label=0         "지금 재생" 글자 숨기기
+    &paused=show     일시정지 중에도 계속 보이기 (기본은 숨김)
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: 'Gowun Dodum', 'Apple SD Gothic Neo', sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+
+  .wrap { position: fixed; padding: 16px; display: flex; }
+  .pos-bl { left: 0; bottom: 0; }
+  .pos-br { right: 0; bottom: 0; }
+  .pos-tl { left: 0; top: 0; }
+  .pos-tr { right: 0; top: 0; }
+
+  .card { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 18px 12px 12px;
+          border-radius: 18px; overflow: hidden; max-width: calc(100vw - 32px);
+          box-shadow: 0 8px 28px rgba(0,0,0,.28);
+          transform-origin: left bottom; transform: scale(var(--scale, 1));
+          opacity: 0; top: 12px; transition: opacity .45s ease, top .45s ease; }
+  .pos-br .card, .pos-tr .card { transform-origin: right bottom; }
+  .card.show { opacity: 1; top: 0; }
+  .card.swap { opacity: 0; top: 6px; transition-duration: .25s; }
+
+  /* 배경: 플리 배경 색(또는 커버)을 흐리게 + 글자가 잘 보이도록 어둡게 */
+  .card .bg { position: absolute; inset: -20px; background: #3a2d26 center/cover; filter: blur(16px) saturate(.9); }
+  .card .shade { position: absolute; inset: 0; background: rgba(0,0,0,.28); }
+  .dark .card .bg { display: none; }
+  .dark .card .shade { background: rgba(18,18,18,.78); }
+
+  .cover { position: relative; width: 76px; height: 76px; flex: none; border-radius: 12px;
+           background: rgba(255,255,255,.15) center/cover; box-shadow: 3px 4px 0 rgba(0,0,0,.12); }
+  .eq { position: absolute; right: 5px; bottom: 5px; display: flex; gap: 2px; align-items: flex-end; height: 14px; }
+  .eq i { width: 3px; background: #fff; border-radius: 1px; animation: eq 1s ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-delay: -.4s; } .eq i:nth-child(3) { animation-delay: -.7s; }
+  @keyframes eq { 0%,100% { height: 4px; } 50% { height: 14px; } }
+  .paused .eq i { animation: none; height: 4px; }
+
+  .text { position: relative; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .label { font-size: 12px; letter-spacing: 1px; opacity: .8; }
+  .no-label .label { display: none; }
+  .title-box { overflow: hidden; max-width: 560px; }
+  .title { font-size: 24px; white-space: nowrap; display: inline-block; text-shadow: 0 1px 6px rgba(0,0,0,.25); }
+  .title.marquee { animation: marquee var(--dur, 12s) linear infinite; padding-right: 60px; }
+  @keyframes marquee { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--shift)); } }
+  .artist { font-size: 15px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 560px; }
+  .pl { font-size: 12px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 560px; }
+</style>
+</head>
+<body>
+<div class="wrap pos-bl" id="wrap">
+  <div class="card" id="card">
+    <div class="bg" id="bg"></div><div class="shade"></div>
+    <div class="cover" id="cover"><div class="eq"><i></i><i></i><i></i></div></div>
+    <div class="text">
+      <div class="label">♪ 지금 재생</div>
+      <div class="title-box"><span class="title" id="title"></span></div>
+      <div class="artist" id="artist"></div>
+      <div class="pl" id="pl"></div>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const { db, coverUrl, themeImage } = window.App;
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const TEST = q.get("test") === "1";
+const SHOW_PAUSED = q.get("paused") === "show";
+const STALE_MS = 150 * 1000;          // 재생 화면이 2분 30초 동안 신호가 없으면 숨김 (창을 닫은 경우)
+
+$("wrap").className = "wrap pos-" + (["bl", "br", "tl", "tr"].includes(q.get("pos")) ? q.get("pos") : "bl");
+if (q.get("style") === "dark") document.body.classList.add("dark");
+if (q.get("label") === "0") document.body.classList.add("no-label");
+const scale = parseFloat(q.get("scale"));
+if (scale > 0) $("card").style.setProperty("--scale", scale);
+
+let state = null;               // now_playing 한 줄
+const plCache = new Map();      // playlist_id → { cover, bg }
+let shownKey = "";
+
+async function playlistInfo(id) {
+  if (!id) return {};
+  if (plCache.has(id)) return plCache.get(id);
+  const { data } = await db.from("playlists").select("cover_path,theme").eq("id", id).maybeSingle();
+  const info = data ? { cover: coverUrl(data.cover_path), bg: themeImage(data.theme) } : {};
+  plCache.set(id, info);
+  return info;
+}
+
+/** "아티스트 - 곡명" → 곡명은 크게, 아티스트는 아래에 */
+function split(name) {
+  const s = name || "";
+  const i = s.indexOf(" - ");
+  return i >= 0 ? { artist: s.slice(0, i).trim(), title: s.slice(i + 3).trim() } : { artist: "", title: s };
+}
+
+function isVisible(s) {
+  if (!s || !s.track_name) return false;
+  if (TEST) return true;
+  if (Date.now() - new Date(s.updated_at).getTime() > STALE_MS) return false;
+  return s.is_playing || SHOW_PAUSED;
+}
+
+async function render() {
+  const card = $("card");
+  const visible = isVisible(state);
+  card.classList.toggle("paused", !!state && !state.is_playing && !TEST);
+  if (!visible) { card.classList.remove("show"); shownKey = ""; return; }
+
+  const key = state.playlist_id + "|" + state.track_name;
+  if (key === shownKey) { card.classList.add("show"); return; }
+  const changing = !!shownKey;
+  shownKey = key;
+  const info = await playlistInfo(state.playlist_id);
+  if (changing) { card.classList.add("swap"); await new Promise(r => setTimeout(r, 260)); }
+
+  const { artist, title } = split(state.track_name);
+  $("title").textContent = title;
+  $("artist").textContent = artist;
+  $("artist").style.display = artist ? "" : "none";
+  $("pl").textContent = state.playlist_title ? "Playlist : " + state.playlist_title : "";
+  $("cover").style.backgroundImage = info.cover ? `url("${info.cover}")` : "";
+  $("bg").style.backgroundImage = (info.bg || info.cover) ? `url("${info.bg || info.cover}")` : "";
+
+  card.classList.remove("swap");
+  card.classList.add("show");
+  requestAnimationFrame(fitTitle);
+}
+
+/* 곡 제목이 길면 천천히 옆으로 흘러가게 */
+function fitTitle() {
+  const t = $("title"), box = t.parentElement;
+  t.classList.remove("marquee");
+  const over = t.scrollWidth - box.clientWidth;
+  if (over > 4) {
+    t.style.setProperty("--shift", -(over + 20) + "px");
+    t.style.setProperty("--dur", Math.max(8, over / 25) + "s");
+    t.classList.add("marquee");
+  }
+}
+
+async function load() {
+  const { data, error } = await db.from("now_playing").select("*").eq("id", 1).maybeSingle();
+  if (!error && data) { state = data; render(); }
+}
+
+if (TEST) {
+  state = { playlist_id: null, playlist_title: "가을맞이", track_name: "아이유 - 가을 아침",
+            is_playing: true, updated_at: new Date().toISOString() };
+  db.from("playlists").select("id").eq("is_published", true).order("sort_order").limit(1).maybeSingle()
+    .then(({ data }) => { if (data) state.playlist_id = data.id; render(); });
+} else {
+  load();
+  // 실시간 알림: 곡이 바뀌면 바로 반영
+  db.channel("now-playing")
+    .on("postgres_changes", { event: "*", schema: "public", table: "now_playing" }, payload => {
+      if (payload.new && payload.new.id === 1) { state = payload.new; render(); }
+    })
+    .subscribe();
+  // 실시간 연결이 끊겨도 동작하도록 20초마다 한 번 더 확인
+  setInterval(load, 20000);
+  // 오래된 신호(재생 화면을 닫은 경우) 숨김 확인
+  setInterval(render, 15000);
+}
+</script>
+</body>
+</html>
