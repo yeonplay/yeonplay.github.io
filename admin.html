@@ -339,14 +339,22 @@
               <p class="hint" style="margin:0">재생 화면이 보내 준 위치를 기준으로 오버레이가 스스로 바를 움직여요. 위치를 옮기면 0.5초 뒤 맞춰져요.</p>
             </div>
 
-            <div class="ov-group" data-tab="fx"><h3>나타나고 사라질 때</h3>
-              <label class="field"><span>효과 (곡이 바뀔 때도 같은 효과)</span>
+            <div class="ov-group" data-tab="fx"><h3>효과</h3>
+              <label class="field"><span>나타나고 사라질 때</span>
                 <div class="seg" data-key="anim">
                   <button type="button" data-v="fade">페이드</button><button type="button" data-v="slide">슬라이드</button>
                   <button type="button" data-v="pop">팝</button><button type="button" data-v="none">효과 없음</button>
                 </div></label>
               <label class="field" id="ovDurRow"><span>효과 시간 <b data-out="animDur"></b></span>
                 <input type="range" data-key="animDur" min="0.15" max="1.5" step="0.05"></label>
+              <label class="field"><span>곡이 바뀔 때</span>
+                <div class="seg" data-key="changeAnim">
+                  <button type="button" data-v="fade">크로스페이드</button><button type="button" data-v="up">위로 밀어내기</button>
+                  <button type="button" data-v="side">옆으로 밀어내기</button><button type="button" data-v="card">카드 전체</button>
+                  <button type="button" data-v="none">없음</button>
+                </div></label>
+              <label class="field" id="ovChDurRow"><span>곡이 바뀔 때 효과 시간 <b data-out="changeDur"></b></span>
+                <input type="range" data-key="changeDur" min="0.15" max="1.5" step="0.05"></label>
               <label class="field"><span>일시정지하면</span>
                 <div class="seg" data-key="pausedMode">
                   <button type="button" data-v="hide">사라지기</button><button type="button" data-v="dim">흐리게 남기</button>
@@ -943,11 +951,11 @@ boot();
                 cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
                 maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left", labelAlign: "same",
                 coverSize: 92, progress: true, time: true, timeFormat: "remain", barHeight: 4, barWidth: 100, barAlign: "same",
-                barColorMode: "text", barColor: "#ffffff", anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
+                barColorMode: "text", barColor: "#ffffff", anim: "slide", animDur: 0.45, changeAnim: "fade", changeDur: 0.5, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
   const POS_NAME = { tl: "왼쪽 위", tc: "가운데 위", tr: "오른쪽 위", ml: "왼쪽 가운데", mc: "정중앙",
                      mr: "오른쪽 가운데", bl: "왼쪽 아래", bc: "가운데 아래", br: "오른쪽 아래" };
   const FMT = { scale: v => "×" + Number(v).toFixed(2), margin: v => v + "px", maxWidth: v => v + "px",
-                bgOpacity: v => Math.round(v * 100) + "%", radius: v => v + "px", width: v => v + "px", coverSize: v => v + "px", barHeight: v => v + "px", barWidth: v => v + "%", animDur: v => Number(v).toFixed(2) + "초",
+                bgOpacity: v => Math.round(v * 100) + "%", radius: v => v + "px", width: v => v + "px", coverSize: v => v + "px", barHeight: v => v + "px", barWidth: v => v + "%", animDur: v => Number(v).toFixed(2) + "초", changeDur: v => Number(v).toFixed(2) + "초",
                 hideDelay: v => +v ? v + "초 뒤" : "바로" };
   let ov = { ...DEF };
   const panel = $("ovPanel");
@@ -981,6 +989,7 @@ boot();
     $("ovWidthRow").classList.toggle("hidden", ov.widthMode === "auto");
     $("ovMaxRow").classList.toggle("hidden", ov.widthMode !== "auto");
     $("ovDurRow").classList.toggle("hidden", ov.anim === "none");
+    $("ovChDurRow").classList.toggle("hidden", ov.changeAnim === "none" || ov.changeAnim === "card");
     $("ovDelayRow").classList.toggle("hidden", ov.pausedMode !== "hide");
     drawDirty();
     preview();
