@@ -322,7 +322,14 @@
           <div class="ov-right">
             <div class="hint" style="margin-bottom:8px">미리보기 — 점선이 OBS 브라우저 소스 크기예요. 체크무늬는 방송에서 투명해요.</div>
             <div class="ov-stage"><div class="ov-prev" id="ovPrev"><iframe id="ovFrame" title="오버레이 미리보기"></iframe></div></div>
-            <div class="bar" style="margin-top:12px;gap:8px">
+            <div class="bar" style="margin-top:12px;gap:8px;flex-wrap:wrap;align-items:center">
+              <div class="seg" id="ovSrc">
+                <button type="button" data-v="live">지금 방송 곡</button><button type="button" data-v="demo">예시 곡</button>
+              </div>
+              <span class="hint" id="ovSrcInfo"></span>
+            </div>
+            <div class="bar" style="margin-top:8px;gap:8px;align-items:center">
+              <span class="hint">예시 곡으로 효과 해보기</span>
               <button type="button" class="btn small" id="ovTestPlay">❚❚ 일시정지 해보기</button>
               <button type="button" class="btn small" id="ovTestNext">▶▶ 다음 곡 해보기</button>
             </div>
@@ -979,6 +986,23 @@ boot();
       draw();
     });
   });
+  // 미리보기 곡: 지금 방송 곡(실시간) / 예시 곡
+  let srcLive = true;
+  function drawSrc() { $("ovSrc").querySelectorAll("button").forEach(b => b.classList.toggle("sel", (b.dataset.v === "live") === srcLive)); }
+  $("ovSrc").querySelectorAll("button").forEach(b => b.onclick = () => {
+    srcLive = b.dataset.v === "live"; drawSrc();
+    try { frame.contentWindow.postMessage({ type: "overlay-source", live: srcLive }, location.origin); } catch (e) {}
+  });
+  window.addEventListener("message", e => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== "overlay-source") return;
+    srcLive = !!e.data.wantLive; drawSrc();
+    const info = $("ovSrcInfo");
+    if (!srcLive) info.textContent = "예시 곡으로 보는 중이에요.";
+    else if (e.data.live) info.textContent = "방송 곡: " + e.data.track + (e.data.playing ? "" : " (일시정지)");
+    else info.textContent = "지금 방송 중인 곡이 없어서 예시 곡을 보여줘요.";
+  });
+  drawSrc();
+
   let testPlaying = true;
   const post = m => { try { frame.contentWindow.postMessage(m, location.origin); } catch (e) {} };
   $("ovTestPlay").onclick = () => {
@@ -990,7 +1014,7 @@ boot();
     if (!testPlaying) $("ovTestPlay").click();
     post({ type: "overlay-next" });
   };
-  frame.addEventListener("load", () => { testPlaying = true; $("ovTestPlay").textContent = "❚❚ 일시정지 해보기"; });
+  frame.addEventListener("load", () => { testPlaying = true; srcLive = true; drawSrc(); $("ovTestPlay").textContent = "❚❚ 일시정지 해보기"; });
   $("ovReset").onclick = () => { ov = { ...DEF }; draw(); toast("기본값으로 되돌렸어요. 저장해야 방송에 반영돼요."); };
 
   $("ovSave").onclick = async () => {
