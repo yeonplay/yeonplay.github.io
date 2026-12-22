@@ -635,6 +635,20 @@ function nowTrackName() {
   const d = player.getVideoData() || {};
   return (d.author ? d.author.replace(/ - Topic$/, "") + " - " : "") + (d.title || "");
 }
+/* 재생 위치 계산.
+   이 창이 뒤에 있거나 가려지면 크롬이 유튜브 플레이어 갱신을 늦춰서 getCurrentTime()이
+   옛날 값(심하면 이전 곡의 끝 시간)으로 나옴. 그래서 마지막으로 확실했던 위치에서 흐른 시간을 더해 씀. */
+let posAnchor = { vid: null, pos: 0, at: 0, playing: false };
+function livePos(vid, playing) {
+  const now = Date.now();
+  const raw = player.getCurrentTime ? (player.getCurrentTime() || 0) : 0;
+  let pos;
+  if (posAnchor.vid !== vid) pos = raw < 5 ? raw : 0;                  // 새 곡은 처음부터
+  else if (document.visibilityState === "visible") pos = raw;          // 보이는 창이면 플레이어 값이 정확함
+  else pos = posAnchor.pos + (posAnchor.playing ? (now - posAnchor.at) / 1000 : 0);
+  posAnchor = { vid, pos, at: now, playing };
+  return pos;
+}
 /** 지금 곡을 올림. force=true면 같은 곡이어도 다시 올려서 '살아 있음'을 알림 */
 function liveSend(playing, force) {
   if (!isAdmin || !liveOn || !ytReady) return;
@@ -643,7 +657,7 @@ function liveSend(playing, force) {
     const vid = (player.getVideoData() || {}).video_id || null;
     // 재생 위치·곡 길이도 같이 보냄 (오버레이가 이 값과 보낸 시각으로 재생 바를 계속 움직임)
     const dur = player.getDuration ? (player.getDuration() || 0) : 0;
-    const pos = player.getCurrentTime ? (player.getCurrentTime() || 0) : 0;
+    const pos = livePos(vid, !!playing);
     row = { id: 1, playlist_id: current.id, playlist_title: current.title, track_name: nowTrackName(),
             video_id: vid, is_playing: !!playing,
             position: Math.round(pos * 10) / 10, duration: Math.round(dur * 10) / 10 };
@@ -673,6 +687,11 @@ $("liveBtn").onclick = () => {
   if (liveOn && ytReady && player.getPlayerState() === YT.PlayerState.PLAYING) liveSend(true, true);
   toast(liveOn ? "방송 연동을 켰어요. 곡이 바뀌면 오버레이에 표시돼요." : "방송 연동을 껐어요.", 2500);
 };
+// 창이 다시 보이면 정확한 위치로 한 번 맞춤
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && isAdmin && liveOn && ytReady && current &&
+      player.getPlayerState() === YT.PlayerState.PLAYING) liveSend(true, true);
+});
 // 재생 중이면 1분마다 다시 알림 (창을 닫으면 오버레이가 몇 분 뒤 스스로 숨음)
 setInterval(() => {
   if (isAdmin && liveOn && ytReady && current && player.getPlayerState() === YT.PlayerState.PLAYING) liveSend(true, true);
