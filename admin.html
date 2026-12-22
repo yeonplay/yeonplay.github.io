@@ -1003,7 +1003,8 @@ boot();
     if (data && data.settings && data.settings.pausedMode == null && data.settings.showPaused) ov.pausedMode = "show";
     delete ov.showPaused;
     savedJson = JSON.stringify(ov);
-    if (!frame.src) frame.src = "overlay.html?test=1&preview=1";
+    // 매번 새 주소로 열어서 브라우저에 저장된 예전 오버레이 파일을 쓰지 않게
+    if (!frame.src) frame.src = "overlay.html?test=1&preview=1&v=" + Date.now();
     draw();
     fitFrame();
   }
