@@ -15,6 +15,7 @@
     dirty = false;
     $("editor").classList.add("hidden");
     $("editorEmpty").classList.add("hidden");
+    $("ovPanel").classList.add("hidden");
     $("builder").classList.remove("hidden");
     showStep(1);
     renderItems();

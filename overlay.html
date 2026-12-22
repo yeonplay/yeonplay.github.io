@@ -11,7 +11,8 @@
 <!--
   OBS 오버레이: 지금 재생 중인 곡
   OBS → 소스 추가 → 브라우저 → URL에 이 페이지 주소, 너비 720 / 높이 200 정도
-  주소 뒤에 붙이는 옵션 (& 로 여러 개):
+  옵션은 관리 페이지의 'OBS 오버레이 설정'에서 바꾸면 방송 중에도 바로 반영돼요.
+  주소 뒤에 붙이면 그 값이 우선해요 (& 로 여러 개):
     ?test=1          예시 곡을 항상 보여줌 (위치·크기 맞출 때)
     &pos=bl          카드 위치: bl(왼쪽 아래, 기본) br tl tr
     &scale=1.2       크기 배율
@@ -25,6 +26,7 @@
   body { font-family: 'Gowun Dodum', 'Apple SD Gothic Neo', sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
 
   .wrap { position: fixed; padding: 16px; display: flex; }
+  .off { display: none; }
   .pos-bl { left: 0; bottom: 0; }
   .pos-br { right: 0; bottom: 0; }
   .pos-tl { left: 0; top: 0; }
@@ -86,14 +88,40 @@ const { db, coverUrl, themeImage } = window.App;
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const TEST = q.get("test") === "1";
-const SHOW_PAUSED = q.get("paused") === "show";
+const PREVIEW = q.get("preview") === "1";     // 관리 페이지 미리보기 안에서 열린 경우
 const STALE_MS = 150 * 1000;          // 재생 화면이 2분 30초 동안 신호가 없으면 숨김 (창을 닫은 경우)
 
-$("wrap").className = "wrap pos-" + (["bl", "br", "tl", "tr"].includes(q.get("pos")) ? q.get("pos") : "bl");
-if (q.get("style") === "dark") document.body.classList.add("dark");
-if (q.get("label") === "0") document.body.classList.add("no-label");
-const scale = parseFloat(q.get("scale"));
-if (scale > 0) $("card").style.setProperty("--scale", scale);
+/* ---------- 옵션: 기본값 ← 관리 페이지에서 저장한 값 ← 주소 뒤에 붙인 값 ---------- */
+const DEFAULTS = { pos: "bl", scale: 1, style: "theme", label: true, showPaused: false, hidden: false };
+let saved = {};
+function fromUrl() {
+  const o = {};
+  if (["bl", "br", "tl", "tr"].includes(q.get("pos"))) o.pos = q.get("pos");
+  if (parseFloat(q.get("scale")) > 0) o.scale = parseFloat(q.get("scale"));
+  if (["dark", "theme"].includes(q.get("style"))) o.style = q.get("style");
+  if (q.get("label") === "0") o.label = false;
+  if (q.get("paused") === "show") o.showPaused = true;
+  return o;
+}
+let opts = { ...DEFAULTS };
+function applyOptions() {
+  opts = { ...DEFAULTS, ...saved, ...(PREVIEW ? {} : fromUrl()) };
+  $("wrap").className = "wrap pos-" + (["bl", "br", "tl", "tr"].includes(opts.pos) ? opts.pos : "bl") + (opts.hidden && !PREVIEW ? " off" : "");
+  document.body.classList.toggle("dark", opts.style === "dark");
+  document.body.classList.toggle("no-label", !opts.label);
+  $("card").style.setProperty("--scale", Math.min(2.5, Math.max(0.4, +opts.scale || 1)));
+  render();
+}
+async function loadSettings() {
+  const { data, error } = await db.from("overlay_settings").select("settings").eq("id", 1).maybeSingle();
+  if (!error && data && data.settings) { saved = data.settings; applyOptions(); }
+}
+// 관리 페이지 미리보기: 저장 전 값을 바로 보여줌
+window.addEventListener("message", e => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== "overlay-settings") return;
+  saved = e.data.settings || {};
+  applyOptions();
+});
 
 let state = null;               // now_playing 한 줄
 const plCache = new Map();      // playlist_id → { cover, bg }
@@ -119,7 +147,7 @@ function isVisible(s) {
   if (!s || !s.track_name) return false;
   if (TEST) return true;
   if (Date.now() - new Date(s.updated_at).getTime() > STALE_MS) return false;
-  return s.is_playing || SHOW_PAUSED;
+  return s.is_playing || opts.showPaused;
 }
 
 async function render() {
@@ -165,6 +193,9 @@ async function load() {
   if (!error && data) { state = data; render(); }
 }
 
+applyOptions();
+if (!PREVIEW) loadSettings();
+
 if (TEST) {
   state = { playlist_id: null, playlist_title: "가을맞이", track_name: "아이유 - 가을 아침",
             is_playing: true, updated_at: new Date().toISOString() };
@@ -172,14 +203,17 @@ if (TEST) {
     .then(({ data }) => { if (data) state.playlist_id = data.id; render(); });
 } else {
   load();
-  // 실시간 알림: 곡이 바뀌면 바로 반영
+  // 실시간 알림: 곡이 바뀌거나 옵션을 바꾸면 바로 반영
   db.channel("now-playing")
     .on("postgres_changes", { event: "*", schema: "public", table: "now_playing" }, payload => {
       if (payload.new && payload.new.id === 1) { state = payload.new; render(); }
     })
+    .on("postgres_changes", { event: "*", schema: "public", table: "overlay_settings" }, payload => {
+      if (payload.new && payload.new.id === 1) { saved = payload.new.settings || {}; applyOptions(); }
+    })
     .subscribe();
   // 실시간 연결이 끊겨도 동작하도록 20초마다 한 번 더 확인
-  setInterval(load, 20000);
+  setInterval(() => { load(); loadSettings(); }, 20000);
   // 오래된 신호(재생 화면을 닫은 경우) 숨김 확인
   setInterval(render, 15000);
 }

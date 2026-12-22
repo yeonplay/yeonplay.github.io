@@ -104,6 +104,22 @@
   .savebar { display: flex; gap: 10px; margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
   .savebar .space { flex: 1; }
 
+  /* ===== OBS 오버레이 설정 ===== */
+  .ov h2 { font-weight: 400; font-size: 20px; margin-bottom: 6px; }
+  .ov-grid { display: grid; grid-template-columns: 280px 1fr; gap: 28px; margin-top: 18px; align-items: start; }
+  .ov-fields { display: flex; flex-direction: column; gap: 16px; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button { background: rgba(255,255,255,.08); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  .seg button.sel { background: var(--accent); color: #121212; border-color: transparent; }
+  .ov input[type=range] { width: 100%; }
+  .ov-prev { border-radius: 12px; border: 1px solid var(--line); overflow: hidden;
+             background: repeating-conic-gradient(#2c2c2c 0 25%, #222 0 50%) 0 0 / 20px 20px; }
+  .ov-prev iframe { display: block; width: 720px; height: 200px; border: 0; background: transparent;
+                    color-scheme: light; }   /* 오버레이와 같은 색 설정이어야 배경이 투명하게 보임 */
+  .urlbox { display: flex; gap: 8px; margin-top: 14px; }
+  .urlbox input { flex: 1; font-size: 13px; }
+  @media (max-width: 1100px) { .ov-grid { grid-template-columns: 1fr; } .ov-prev iframe { width: 100%; } }
+
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(40,40,40,.97);
            padding: 10px 18px; border-radius: 10px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 20; max-width: 90vw; }
   .toast.show { opacity: 1; }
@@ -171,7 +187,7 @@
     <h1>플레이리스트 관리</h1>
     <span class="who" id="who"></span>
     <a class="btn small" href="index.html" target="_blank" rel="noopener">사이트 보기</a>
-    <a class="btn small" href="overlay.html?test=1" target="_blank" rel="noopener" title="OBS 브라우저 소스에는 ?test=1 없이 overlay.html 주소를 넣으세요">OBS 오버레이 미리보기</a>
+    <button class="btn small" id="ovBtn">OBS 오버레이 설정</button>
     <button class="btn small" id="logoutBtn">로그아웃</button>
   </header>
   <div class="layout">
@@ -182,6 +198,43 @@
     </aside>
     <main>
       <div id="editorEmpty" class="hint">왼쪽에서 플레이리스트를 고르거나 새로 만드세요.</div>
+
+      <!-- OBS 오버레이 설정 -->
+      <section id="ovPanel" class="ov hidden">
+        <h2>OBS 오버레이 설정</h2>
+        <p class="hint">여기서 저장하면 OBS에 띄워 둔 오버레이에 바로 반영돼요. 재생 화면 오른쪽 위의 <b>방송 연동</b>을 켜야 곡이 표시돼요.</p>
+        <div class="ov-grid">
+          <div class="ov-fields">
+            <label class="field"><span>위치</span>
+              <div class="seg" data-key="pos">
+                <button type="button" data-v="tl">왼쪽 위</button><button type="button" data-v="tr">오른쪽 위</button>
+                <button type="button" data-v="bl">왼쪽 아래</button><button type="button" data-v="br">오른쪽 아래</button>
+              </div></label>
+            <label class="field"><span>크기 <b id="ovScaleVal"></b></span>
+              <input type="range" id="ovScale" min="0.6" max="2" step="0.05"></label>
+            <label class="field"><span>배경</span>
+              <div class="seg" data-key="style">
+                <button type="button" data-v="theme">플리 색</button><button type="button" data-v="dark">어두운 반투명</button>
+              </div></label>
+            <label class="check"><input type="checkbox" id="ovLabel"> "♪ 지금 재생" 글자 보이기</label>
+            <label class="check"><input type="checkbox" id="ovPaused"> 일시정지 중에도 계속 보이기</label>
+            <label class="check"><input type="checkbox" id="ovHidden"> 방송 화면에서 오버레이 숨기기</label>
+            <div class="bar" style="margin-top:4px">
+              <button type="button" class="btn" id="ovClose">닫기</button>
+              <button type="button" class="btn primary" id="ovSave">저장</button>
+            </div>
+          </div>
+          <div>
+            <div class="hint" style="margin-bottom:8px">미리보기 (체크무늬 부분은 방송 화면에서 투명해요)</div>
+            <div class="ov-prev"><iframe id="ovFrame" title="오버레이 미리보기"></iframe></div>
+            <div class="urlbox">
+              <input type="text" id="ovUrl" readonly aria-label="OBS 브라우저 소스 주소">
+              <button type="button" class="btn small" id="ovCopy">주소 복사</button>
+            </div>
+            <p class="hint" style="margin-top:6px">OBS → 소스 추가 → 브라우저 → 이 주소를 넣고 너비 720, 높이 200으로 설정하세요.</p>
+          </div>
+        </div>
+      </section>
 
       <!-- 곡 목록 텍스트 → 유튜브 재생목록 만들기 -->
       <section id="builder" class="builder hidden">
@@ -442,6 +495,7 @@ function openEditor(p) {
   newCoverBlob = null;
   $("editorEmpty").classList.add("hidden");
   $("builder").classList.add("hidden");
+  $("ovPanel").classList.add("hidden");
   $("editor").classList.remove("hidden");
   $("fTitle").value = p.title;
   $("fLink").value = p.yt_list_id ? "https://music.youtube.com/playlist?list=" + p.yt_list_id : "";
@@ -721,5 +775,70 @@ $("viewBtn").onclick = () => { if (edit) window.open("index.html?p=" + encodeURI
 boot();
 </script>
 <script src="builder.js"></script>
+<script>
+/* ===================== OBS 오버레이 설정 ===================== */
+(function () {
+  const DEF = { pos: "bl", scale: 1, style: "theme", label: true, showPaused: false, hidden: false };
+  let ov = { ...DEF };
+  const frame = $("ovFrame");
+  const overlayUrl = new URL("overlay.html", location.href).href;
+  $("ovUrl").value = overlayUrl;
+
+  function draw() {
+    document.querySelectorAll(".ov .seg").forEach(seg => {
+      seg.querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.v === ov[seg.dataset.key]));
+    });
+    $("ovScale").value = ov.scale;
+    $("ovScaleVal").textContent = "×" + Number(ov.scale).toFixed(2);
+    $("ovLabel").checked = ov.label;
+    $("ovPaused").checked = ov.showPaused;
+    $("ovHidden").checked = ov.hidden;
+    preview();
+  }
+  function preview() {
+    try { frame.contentWindow.postMessage({ type: "overlay-settings", settings: ov }, location.origin); } catch (e) {}
+  }
+  frame.addEventListener("load", () => setTimeout(preview, 300));
+
+  async function openPanel() {
+    if (!guardDirty()) return;
+    edit = null; dirty = false;
+    $("editor").classList.add("hidden");
+    $("editorEmpty").classList.add("hidden");
+    $("builder").classList.add("hidden");
+    $("ovPanel").classList.remove("hidden");
+    renderItems();
+    const { data, error } = await db.from("overlay_settings").select("settings").eq("id", 1).maybeSingle();
+    if (error) toast("오버레이 설정을 불러오지 못했어요: " + error.message, 7000);
+    ov = { ...DEF, ...((data && data.settings) || {}) };
+    if (!frame.src) frame.src = "overlay.html?test=1&preview=1";
+    draw();
+  }
+  $("ovBtn").onclick = openPanel;
+  $("ovClose").onclick = () => { $("ovPanel").classList.add("hidden"); $("editorEmpty").classList.remove("hidden"); };
+
+  document.querySelectorAll(".ov .seg button").forEach(b => b.onclick = () => {
+    ov[b.closest(".seg").dataset.key] = b.dataset.v; draw();
+  });
+  $("ovScale").addEventListener("input", e => { ov.scale = +e.target.value; draw(); });
+  $("ovLabel").onchange = e => { ov.label = e.target.checked; draw(); };
+  $("ovPaused").onchange = e => { ov.showPaused = e.target.checked; draw(); };
+  $("ovHidden").onchange = e => { ov.hidden = e.target.checked; draw(); };
+
+  $("ovSave").onclick = async () => {
+    const btn = $("ovSave");
+    btn.disabled = true;
+    const { error } = await db.from("overlay_settings")
+      .upsert({ id: 1, settings: ov, updated_at: new Date().toISOString() });
+    btn.disabled = false;
+    if (error) return toast("저장 실패: " + error.message, 7000);
+    toast("저장했어요. 방송 화면 오버레이에 바로 반영돼요.");
+  };
+  $("ovCopy").onclick = async () => {
+    try { await navigator.clipboard.writeText(overlayUrl); toast("주소를 복사했어요."); }
+    catch (e) { $("ovUrl").select(); toast("주소를 선택했어요. Ctrl+C로 복사하세요."); }
+  };
+})();
+</script>
 </body>
 </html>
