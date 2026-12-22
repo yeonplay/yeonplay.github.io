@@ -247,10 +247,6 @@
                 <div class="seg" data-key="overflow">
                   <button type="button" data-v="scroll">흐르게</button><button type="button" data-v="ellipsis">… 으로 자르기</button>
                 </div></label>
-              <label class="field" id="ovAlignRow"><span>글자 정렬</span>
-                <div class="seg" data-key="align">
-                  <button type="button" data-v="left">왼쪽</button><button type="button" data-v="center">가운데</button>
-                </div></label>
             </div>
 
             <div class="ov-group" data-tab="size"><h3>소스 안에서 카드 자리</h3>
@@ -290,6 +286,16 @@
               <label class="ov-row"><input type="color" data-key="fg"> <span class="hint">글자 색</span></label>
               <label class="field"><span>위쪽 작은 글자</span>
                 <input type="text" data-key="labelText" maxlength="40" placeholder="♪ 지금 재생"></label>
+              <label class="field"><span>위쪽 작은 글자 정렬</span>
+                <div class="seg" data-key="labelAlign">
+                  <button type="button" data-v="same">아래 정렬과 같게</button><button type="button" data-v="left">왼쪽</button>
+                  <button type="button" data-v="center">가운데</button><button type="button" data-v="right">오른쪽</button>
+                </div></label>
+              <label class="field"><span>글자 정렬 (제목·가수·플리 이름)</span>
+                <div class="seg" data-key="align">
+                  <button type="button" data-v="left">왼쪽</button><button type="button" data-v="center">가운데</button>
+                  <button type="button" data-v="right">오른쪽</button>
+                </div></label>
             </div>
 
             <div class="ov-group" data-tab="text"><h3>보일 항목</h3>
@@ -928,7 +934,7 @@ boot();
   const DEF = { pos: "bl", scale: 1, margin: 16, style: "theme", color: "#2b2b2b", bgOpacity: 1, radius: 18,
                 font: "gowun", fg: "#ffffff", label: true, labelText: "♪ 지금 재생",
                 cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
-                maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left",
+                maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left", labelAlign: "same",
                 coverSize: 92, progress: true, time: true, timeFormat: "remain", barHeight: 4,
                 barColorMode: "text", barColor: "#ffffff", anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
   const POS_NAME = { tl: "왼쪽 위", tc: "가운데 위", tr: "오른쪽 위", ml: "왼쪽 가운데", mc: "정중앙",
@@ -965,7 +971,6 @@ boot();
     $("ovEqRow").classList.toggle("hidden", !ov.cover);
     $("ovWidthRow").classList.toggle("hidden", ov.widthMode === "auto");
     $("ovMaxRow").classList.toggle("hidden", ov.widthMode !== "auto");
-    $("ovAlignRow").classList.toggle("hidden", ov.widthMode === "auto");
     $("ovDurRow").classList.toggle("hidden", ov.anim === "none");
     $("ovDelayRow").classList.toggle("hidden", ov.pausedMode !== "hide");
     drawDirty();

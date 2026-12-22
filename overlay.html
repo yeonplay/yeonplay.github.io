@@ -98,7 +98,8 @@
   /* 한 줄씩: 넘치면 흐르기(.run) 또는 … (.ell) */
   .line { overflow: hidden; white-space: nowrap; max-width: var(--maxw, 560px); }
   .fixed .line { max-width: none; }
-  .center .line { text-align: center; }
+  .line { text-align: var(--ta, left); }
+  .label { text-align: var(--la, var(--ta, left)); }
   .line > span { display: inline-block; will-change: transform; }
   .ell .line { text-overflow: ellipsis; }
   .ell .line > span { display: inline; }
@@ -145,7 +146,7 @@ const STALE_MS = 150 * 1000;          // 재생 화면이 2분 30초 동안 신�
 const DEFAULTS = { pos: "bl", scale: 1, margin: 16, style: "theme", color: "#2b2b2b", bgOpacity: 1, radius: 18,
                    font: "gowun", fg: "#ffffff", label: true, labelText: "♪ 지금 재생",
                    cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
-                   maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left",
+                   maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left", labelAlign: "same",
                    coverSize: 92, progress: true, time: true, timeFormat: "remain", barHeight: 4,
                    barColorMode: "text", barColor: "#ffffff", anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
 const POS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"];
@@ -191,7 +192,6 @@ function applyOptions() {
     opts.playlist ? "" : "no-pl",
     opts.widthMode === "auto" ? "" : "fixed",
     opts.overflow === "ellipsis" ? "ell" : "",
-    opts.align === "center" ? "center" : "",
     opts.progress ? "" : "no-bar",
     opts.time ? "" : "no-time",
     "anim-" + (["fade", "slide", "pop", "none"].includes(opts.anim) ? opts.anim : "slide"),
@@ -212,6 +212,10 @@ function applyOptions() {
   card.style.setProperty("--barh", num(opts.barHeight, 2, 12, 4) + "px");
   if (opts.barColorMode === "custom") card.style.setProperty("--barc", hex(opts.barColor, "#ffffff"));
   else card.style.removeProperty("--barc");
+  const AL = ["left", "center", "right"];
+  const ta = AL.includes(opts.align) ? opts.align : "left";
+  card.style.setProperty("--ta", ta);
+  card.style.setProperty("--la", AL.includes(opts.labelAlign) ? opts.labelAlign : ta);
   card.style.setProperty("--cardw", num(opts.width, 200, 1600, 440) + "px");
   $("label").textContent = String(opts.labelText ?? DEFAULTS.labelText).slice(0, 40);
   shownKey = "";       // 글꼴·너비가 바뀌면 제목 흐름을 다시 계산
@@ -357,6 +361,10 @@ const SPEED = 40, HOLD_START = 2500, HOLD_END = 1500, FADE = 350;
 function fitAll() {
   document.querySelectorAll(".line > span").forEach(sp => {
     sp.getAnimations().forEach(an => an.cancel());
+    // 넘치는 줄은 정렬과 상관없이 앞부분부터 보이게 (가운데·오른쪽 정렬이면 앞이 잘림)
+    sp.parentElement.style.textAlign = "";
+    const box0 = sp.parentElement;
+    if (Math.max(sp.scrollWidth, box0.scrollWidth) > box0.clientWidth + 2) box0.style.textAlign = "left";
     if (opts.overflow === "ellipsis") return;
     const box = sp.parentElement;
     if (box.offsetParent === null) return;           // 숨긴 줄
