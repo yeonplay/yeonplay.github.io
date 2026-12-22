@@ -62,7 +62,7 @@
   .st-none .card { box-shadow: none; }
   .st-none .card * { text-shadow: 0 1px 3px rgba(0,0,0,.7), 0 0 10px rgba(0,0,0,.45); }
 
-  .cover { position: relative; width: 76px; height: 76px; flex: none; }
+  .cover { position: relative; width: var(--cover, 92px); height: var(--cover, 92px); flex: none; }
   .no-cover .cover { display: none; }
   .cover .art { position: absolute; inset: 0; border-radius: 12px; background: rgba(255,255,255,.15) center/cover;
                 box-shadow: 3px 4px 0 rgba(0,0,0,.12); }
@@ -127,7 +127,7 @@ const DEFAULTS = { pos: "bl", scale: 1, margin: 16, style: "theme", color: "#2b2
                    font: "gowun", fg: "#ffffff", label: true, labelText: "♪ 지금 재생",
                    cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
                    maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left",
-                   anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
+                   coverSize: 92, anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
 const POS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"];
 const FONTS = { gowun: "'Gowun Dodum'", noto: "'Noto Sans KR'", dohyeon: "'Do Hyeon'", jua: "'Jua'" };
 const STYLES = ["theme", "dark", "light", "color", "none"];
@@ -186,6 +186,7 @@ function applyOptions() {
   card.style.setProperty("--font", (FONTS[opts.font] || FONTS.gowun) + ", 'Apple SD Gothic Neo', sans-serif");
   card.style.setProperty("--maxw", num(opts.maxWidth, 200, 1200, 560) + "px");
   card.style.setProperty("--dur", num(opts.animDur, 0.1, 2, 0.45) + "s");
+  card.style.setProperty("--cover", num(opts.coverSize, 40, 240, 92) + "px");
   card.style.setProperty("--cardw", num(opts.width, 200, 1600, 440) + "px");
   $("label").textContent = String(opts.labelText ?? DEFAULTS.labelText).slice(0, 40);
   shownKey = "";       // 글꼴·너비가 바뀌면 제목 흐름을 다시 계산
