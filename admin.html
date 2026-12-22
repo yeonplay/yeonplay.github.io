@@ -320,6 +320,8 @@
                   <button type="button" data-v="remain">남은 시간 -1:23</button><button type="button" data-v="elapsed">1:02 / 3:45</button>
                   <button type="button" data-v="both">양쪽에 1:02 ··· 3:45</button>
                 </div></label>
+              <label class="field" id="ovBarWRow"><span>바 너비 (카드 너비 기준) <b data-out="barWidth"></b></span>
+                <input type="range" data-key="barWidth" min="20" max="100" step="5"></label>
               <label class="field" id="ovBarHRow"><span>바 두께 <b data-out="barHeight"></b></span>
                 <input type="range" data-key="barHeight" min="2" max="12" step="1"></label>
               <label class="field" id="ovBarCRow"><span>바 색</span>
@@ -935,12 +937,12 @@ boot();
                 font: "gowun", fg: "#ffffff", label: true, labelText: "♪ 지금 재생",
                 cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
                 maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left", labelAlign: "same",
-                coverSize: 92, progress: true, time: true, timeFormat: "remain", barHeight: 4,
+                coverSize: 92, progress: true, time: true, timeFormat: "remain", barHeight: 4, barWidth: 100,
                 barColorMode: "text", barColor: "#ffffff", anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
   const POS_NAME = { tl: "왼쪽 위", tc: "가운데 위", tr: "오른쪽 위", ml: "왼쪽 가운데", mc: "정중앙",
                      mr: "오른쪽 가운데", bl: "왼쪽 아래", bc: "가운데 아래", br: "오른쪽 아래" };
   const FMT = { scale: v => "×" + Number(v).toFixed(2), margin: v => v + "px", maxWidth: v => v + "px",
-                bgOpacity: v => Math.round(v * 100) + "%", radius: v => v + "px", width: v => v + "px", coverSize: v => v + "px", barHeight: v => v + "px", animDur: v => Number(v).toFixed(2) + "초",
+                bgOpacity: v => Math.round(v * 100) + "%", radius: v => v + "px", width: v => v + "px", coverSize: v => v + "px", barHeight: v => v + "px", barWidth: v => v + "%", animDur: v => Number(v).toFixed(2) + "초",
                 hideDelay: v => +v ? v + "초 뒤" : "바로" };
   let ov = { ...DEF };
   const panel = $("ovPanel");
@@ -965,6 +967,7 @@ boot();
     $("ovCoverRow").classList.toggle("hidden", !ov.cover);
     $("ovTimeFmtRow").classList.toggle("hidden", !ov.time);
     $("ovBarHRow").classList.toggle("hidden", !ov.progress);
+    $("ovBarWRow").classList.toggle("hidden", !ov.progress && !ov.time);
     $("ovBarCRow").classList.toggle("hidden", !ov.progress);
     $("ovBarColor").classList.toggle("hidden", ov.barColorMode !== "custom");
     $("ovSpinRow").classList.toggle("hidden", !ov.cover || ov.coverShape !== "round");
@@ -1074,7 +1077,8 @@ boot();
     srcLive = !!e.data.wantLive; drawSrc();
     const info = $("ovSrcInfo");
     if (!srcLive) info.textContent = "예시 곡으로 보는 중이에요.";
-    else if (e.data.live) info.textContent = "방송 곡: " + e.data.track + (e.data.playing ? "" : " (일시정지)");
+    else if (e.data.live) info.textContent = "방송 곡: " + e.data.track + (e.data.playing ? "" : " (일시정지)") +
+      (e.data.hasPos ? "" : " · 재생 위치 정보가 아직 없어서 바는 예시로 보여줘요 (재생 화면을 새로고침하면 실제 위치가 나와요)");
     else info.textContent = "지금 방송 중인 곡이 없어서 예시 곡을 보여줘요.";
   });
   drawSrc();

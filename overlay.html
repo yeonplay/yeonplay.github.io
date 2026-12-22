@@ -50,6 +50,7 @@
 
   /* 하단: 재생 바와 시간 */
   .bottom { position: relative; display: flex; align-items: center; gap: 10px; font-size: 12px;
+            width: var(--barw, 100%); align-self: var(--bara, flex-start);
             font-variant-numeric: tabular-nums; opacity: .9; }
   .bottom.none, .no-bar.no-time .bottom { display: none; }
   .bar { position: relative; flex: 1; height: var(--barh, 4px); border-radius: 99px; overflow: hidden; }
@@ -147,7 +148,7 @@ const DEFAULTS = { pos: "bl", scale: 1, margin: 16, style: "theme", color: "#2b2
                    font: "gowun", fg: "#ffffff", label: true, labelText: "♪ 지금 재생",
                    cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
                    maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left", labelAlign: "same",
-                   coverSize: 92, progress: true, time: true, timeFormat: "remain", barHeight: 4,
+                   coverSize: 92, progress: true, time: true, timeFormat: "remain", barHeight: 4, barWidth: 100,
                    barColorMode: "text", barColor: "#ffffff", anim: "slide", animDur: 0.45, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
 const POS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"];
 const FONTS = { gowun: "'Gowun Dodum'", noto: "'Noto Sans KR'", dohyeon: "'Do Hyeon'", jua: "'Jua'" };
@@ -209,6 +210,7 @@ function applyOptions() {
   card.style.setProperty("--maxw", num(opts.maxWidth, 200, 1200, 560) + "px");
   card.style.setProperty("--dur", num(opts.animDur, 0.1, 2, 0.45) + "s");
   card.style.setProperty("--cover", num(opts.coverSize, 40, 240, 92) + "px");
+  card.style.setProperty("--barw", num(opts.barWidth, 20, 100, 100) + "%");
   card.style.setProperty("--barh", num(opts.barHeight, 2, 12, 4) + "px");
   if (opts.barColorMode === "custom") card.style.setProperty("--barc", hex(opts.barColor, "#ffffff"));
   else card.style.removeProperty("--barc");
@@ -216,6 +218,7 @@ function applyOptions() {
   const ta = AL.includes(opts.align) ? opts.align : "left";
   card.style.setProperty("--ta", ta);
   card.style.setProperty("--la", AL.includes(opts.labelAlign) ? opts.labelAlign : ta);
+  card.style.setProperty("--bara", { left: "flex-start", center: "center", right: "flex-end" }[ta]);
   card.style.setProperty("--cardw", num(opts.width, 200, 1600, 440) + "px");
   $("label").textContent = String(opts.labelText ?? DEFAULTS.labelText).slice(0, 40);
   shownKey = "";       // 글꼴·너비가 바뀌면 제목 흐름을 다시 계산
@@ -260,7 +263,8 @@ function pick() {
   if (PREVIEW && window.parent !== window) {
     window.parent.postMessage({ type: "overlay-source", wantLive: useLive, live: state === liveState,
       track: liveState && fresh(liveState) ? liveState.track_name : "",
-      playing: !!(liveState && liveState.is_playing) }, location.origin);
+      playing: !!(liveState && liveState.is_playing),
+      hasPos: !!(liveState && liveState.duration > 0) }, location.origin);
   }
   render();
 }
@@ -286,6 +290,8 @@ function split(name) {
 function isVisible(s) {
   if (!s || !s.track_name) return false;
   if (!TEST && Date.now() - new Date(s.updated_at).getTime() > STALE_MS) return false;
+  // 관리 페이지 미리보기에서 실제 방송 곡을 볼 때는 일시정지여도 카드를 계속 보여줌 (꾸미기용)
+  if (PREVIEW && s === liveState) return true;
   return s.is_playing || opts.pausedMode !== "hide";
 }
 
@@ -341,7 +347,9 @@ function curPos(s) {
 const mmss = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = t % 60;
   return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
 function tick() {
-  const s = state, has = !!s && s.duration > 0;
+  let s = state, has = !!s && s.duration > 0;
+  // 미리보기: 실제 곡에 위치 정보가 아직 없으면 바 모양을 볼 수 있게 예시 진행으로 보여줌
+  if (PREVIEW && s && !has) { s = demoState; has = true; }
   $("bottom").classList.toggle("none", !has);
   if (!has) return;
   if (s === demoState && s.is_playing && curPos(s) >= s.duration) {   // 예시 곡은 끝나면 처음부터
