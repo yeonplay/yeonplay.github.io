@@ -7,16 +7,16 @@
 <title>Now Playing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@500;700&family=Do+Hyeon&family=Jua&display=swap" rel="stylesheet">
 <!--
   OBS 오버레이: 지금 재생 중인 곡
-  OBS → 소스 추가 → 브라우저 → URL에 이 페이지 주소, 너비 720 / 높이 200 정도
+  OBS → 소스 추가 → 브라우저 → URL에 이 페이지 주소, 너비 1920 / 높이 1080 (방송 화면 크기)
   옵션은 관리 페이지의 'OBS 오버레이 설정'에서 바꾸면 방송 중에도 바로 반영돼요.
   주소 뒤에 붙이면 그 값이 우선해요 (& 로 여러 개):
     ?test=1          예시 곡을 항상 보여줌 (위치·크기 맞출 때)
-    &pos=bl          카드 위치: bl(왼쪽 아래, 기본) br tl tr
+    &pos=bl          카드 위치: tl tc tr / ml mc mr / bl bc br  (t위 m가운데 b아래, l왼쪽 c가운데 r오른쪽)
     &scale=1.2       크기 배율
-    &style=dark      배경을 플리 색 대신 어두운 반투명으로
+    &style=dark      배경: theme(플리 색) dark light none
     &label=0         "지금 재생" 글자 숨기기
     &paused=show     일시정지 중에도 계속 보이기 (기본은 숨김)
 -->
@@ -25,31 +25,42 @@
   html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
   body { font-family: 'Gowun Dodum', 'Apple SD Gothic Neo', sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
 
-  .wrap { position: fixed; padding: 16px; display: flex; }
-  .off { display: none; }
-  .pos-bl { left: 0; bottom: 0; }
-  .pos-br { right: 0; bottom: 0; }
-  .pos-tl { left: 0; top: 0; }
-  .pos-tr { right: 0; top: 0; }
+  .wrap { position: fixed; inset: 0; padding: var(--margin, 16px); display: flex; pointer-events: none; }
+  .wrap.off { display: none; }
+  .wrap.ghost { opacity: .35; }      /* 관리 페이지 미리보기에서 '숨기기'를 켠 경우 */
 
   .card { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 18px 12px 12px;
-          border-radius: 18px; overflow: hidden; max-width: calc(100vw - 32px);
-          box-shadow: 0 8px 28px rgba(0,0,0,.28);
-          transform-origin: left bottom; transform: scale(var(--scale, 1));
+          border-radius: var(--radius, 18px); overflow: hidden; max-width: 100%;
+          box-shadow: 0 8px 28px rgba(0,0,0,.28); color: var(--fg, #fff); font-family: var(--font);
+          transform-origin: var(--origin, left bottom); transform: scale(var(--scale, 1));
           opacity: 0; top: 12px; transition: opacity .45s ease, top .45s ease; }
-  .pos-br .card, .pos-tr .card { transform-origin: right bottom; }
   .card.show { opacity: 1; top: 0; }
   .card.swap { opacity: 0; top: 6px; transition-duration: .25s; }
+  .no-cover .card { padding-left: 18px; }
 
-  /* 배경: 플리 배경 색(또는 커버)을 흐리게 + 글자가 잘 보이도록 어둡게 */
-  .card .bg { position: absolute; inset: -20px; background: #3a2d26 center/cover; filter: blur(16px) saturate(.9); }
-  .card .shade { position: absolute; inset: 0; background: rgba(0,0,0,.28); }
-  .dark .card .bg { display: none; }
-  .dark .card .shade { background: rgba(18,18,18,.78); }
+  /* 배경 (진하기는 --bgop) */
+  .back { position: absolute; inset: 0; opacity: var(--bgop, 1); }
+  .back .bg { position: absolute; inset: -20px; background: #3a2d26 center/cover; filter: blur(16px) saturate(.9); }
+  .back .shade { position: absolute; inset: 0; background: rgba(0,0,0,.28); }
+  .st-dark .back .bg, .st-light .back .bg, .st-color .back .bg { display: none; }
+  .st-dark .back .shade { background: rgba(18,18,18,.82); }
+  .st-light .back .shade { background: rgba(255,255,255,.88); }
+  .st-color .back .shade { background: var(--bgc, #333); }
+  .st-none .back { display: none; }
+  .st-none .card { box-shadow: none; }
+  .st-none .card * { text-shadow: 0 1px 3px rgba(0,0,0,.7), 0 0 10px rgba(0,0,0,.45); }
 
-  .cover { position: relative; width: 76px; height: 76px; flex: none; border-radius: 12px;
-           background: rgba(255,255,255,.15) center/cover; box-shadow: 3px 4px 0 rgba(0,0,0,.12); }
+  .cover { position: relative; width: 76px; height: 76px; flex: none; }
+  .no-cover .cover { display: none; }
+  .cover .art { position: absolute; inset: 0; border-radius: 12px; background: rgba(255,255,255,.15) center/cover;
+                box-shadow: 3px 4px 0 rgba(0,0,0,.12); }
+  .round .cover .art { border-radius: 50%; }
+  .spin .cover .art { animation: spin 9s linear infinite; }
+  .spin .paused .cover .art { animation-play-state: paused; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .eq { position: absolute; right: 5px; bottom: 5px; display: flex; gap: 2px; align-items: flex-end; height: 14px; }
+  .round .eq { right: 50%; margin-right: -6px; bottom: 50%; margin-bottom: -7px; }
+  .no-eq .eq { display: none; }
   .eq i { width: 3px; background: #fff; border-radius: 1px; animation: eq 1s ease-in-out infinite; }
   .eq i:nth-child(2) { animation-delay: -.4s; } .eq i:nth-child(3) { animation-delay: -.7s; }
   @keyframes eq { 0%,100% { height: 4px; } 50% { height: 14px; } }
@@ -58,21 +69,25 @@
   .text { position: relative; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .label { font-size: 12px; letter-spacing: 1px; opacity: .8; }
   .no-label .label { display: none; }
-  .title-box { overflow: hidden; max-width: 560px; }
-  .title { font-size: 24px; white-space: nowrap; display: inline-block; text-shadow: 0 1px 6px rgba(0,0,0,.25); }
+  .title-box { overflow: hidden; max-width: var(--maxw, 560px); }
+  .title { font-size: 24px; white-space: nowrap; display: inline-block; }
+  .st-theme .title, .st-dark .title, .st-color .title { text-shadow: 0 1px 6px rgba(0,0,0,.25); }
+  .f-noto .title { font-weight: 700; }
   .title.marquee { animation: marquee var(--dur, 12s) linear infinite; padding-right: 60px; }
   @keyframes marquee { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--shift)); } }
-  .artist { font-size: 15px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 560px; }
-  .pl { font-size: 12px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 560px; }
+  .artist { font-size: 15px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: var(--maxw, 560px); }
+  .no-artist .artist { display: none !important; }
+  .pl { font-size: 12px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: var(--maxw, 560px); }
+  .no-pl .pl { display: none; }
 </style>
 </head>
 <body>
 <div class="wrap pos-bl" id="wrap">
   <div class="card" id="card">
-    <div class="bg" id="bg"></div><div class="shade"></div>
-    <div class="cover" id="cover"><div class="eq"><i></i><i></i><i></i></div></div>
+    <div class="back"><div class="bg" id="bg"></div><div class="shade"></div></div>
+    <div class="cover"><div class="art" id="cover"></div><div class="eq"><i></i><i></i><i></i></div></div>
     <div class="text">
-      <div class="label">♪ 지금 재생</div>
+      <div class="label" id="label">♪ 지금 재생</div>
       <div class="title-box"><span class="title" id="title"></span></div>
       <div class="artist" id="artist"></div>
       <div class="pl" id="pl"></div>
@@ -92,24 +107,61 @@ const PREVIEW = q.get("preview") === "1";     // 관리 페이지 미리보기 �
 const STALE_MS = 150 * 1000;          // 재생 화면이 2분 30초 동안 신호가 없으면 숨김 (창을 닫은 경우)
 
 /* ---------- 옵션: 기본값 ← 관리 페이지에서 저장한 값 ← 주소 뒤에 붙인 값 ---------- */
-const DEFAULTS = { pos: "bl", scale: 1, style: "theme", label: true, showPaused: false, hidden: false };
+const DEFAULTS = { pos: "bl", scale: 1, margin: 16, style: "theme", color: "#2b2b2b", bgOpacity: 1, radius: 18,
+                   font: "gowun", fg: "#ffffff", label: true, labelText: "♪ 지금 재생",
+                   cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
+                   maxWidth: 560, showPaused: false, hidden: false };
+const POS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"];
+const FONTS = { gowun: "'Gowun Dodum'", noto: "'Noto Sans KR'", dohyeon: "'Do Hyeon'", jua: "'Jua'" };
+const STYLES = ["theme", "dark", "light", "color", "none"];
 let saved = {};
+let shownKey = "";
 function fromUrl() {
   const o = {};
-  if (["bl", "br", "tl", "tr"].includes(q.get("pos"))) o.pos = q.get("pos");
+  if (POS.includes(q.get("pos"))) o.pos = q.get("pos");
   if (parseFloat(q.get("scale")) > 0) o.scale = parseFloat(q.get("scale"));
-  if (["dark", "theme"].includes(q.get("style"))) o.style = q.get("style");
+  if (STYLES.includes(q.get("style"))) o.style = q.get("style");
   if (q.get("label") === "0") o.label = false;
   if (q.get("paused") === "show") o.showPaused = true;
   return o;
 }
+const num = (v, lo, hi, d) => { v = parseFloat(v); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v || "") ? v : d;
 let opts = { ...DEFAULTS };
 function applyOptions() {
   opts = { ...DEFAULTS, ...saved, ...(PREVIEW ? {} : fromUrl()) };
-  $("wrap").className = "wrap pos-" + (["bl", "br", "tl", "tr"].includes(opts.pos) ? opts.pos : "bl") + (opts.hidden && !PREVIEW ? " off" : "");
-  document.body.classList.toggle("dark", opts.style === "dark");
-  document.body.classList.toggle("no-label", !opts.label);
-  $("card").style.setProperty("--scale", Math.min(2.5, Math.max(0.4, +opts.scale || 1)));
+  const pos = POS.includes(opts.pos) ? opts.pos : "bl";
+  const V = { t: "flex-start", m: "center", b: "flex-end" }, H = { l: "flex-start", c: "center", r: "flex-end" };
+  const OV = { t: "top", m: "center", b: "bottom" }, OH = { l: "left", c: "center", r: "right" };
+  const wrap = $("wrap"), card = $("card"), body = document.body;
+  wrap.className = "wrap" + (opts.hidden ? (PREVIEW ? " ghost" : " off") : "");
+  wrap.style.alignItems = V[pos[0]];
+  wrap.style.justifyContent = H[pos[1]];
+  wrap.style.setProperty("--margin", num(opts.margin, 0, 300, 16) + "px");
+
+  const style = STYLES.includes(opts.style) ? opts.style : "theme";
+  body.className = [
+    "st-" + style,
+    "f-" + (FONTS[opts.font] ? opts.font : "gowun"),
+    opts.label ? "" : "no-label",
+    opts.cover ? "" : "no-cover",
+    opts.coverShape === "round" ? "round" : "",
+    opts.coverShape === "round" && opts.spin ? "spin" : "",
+    opts.eq ? "" : "no-eq",
+    opts.artist ? "" : "no-artist",
+    opts.playlist ? "" : "no-pl",
+  ].filter(Boolean).join(" ");
+
+  card.style.setProperty("--origin", OH[pos[1]] + " " + OV[pos[0]]);
+  card.style.setProperty("--scale", num(opts.scale, 0.4, 2.5, 1));
+  card.style.setProperty("--radius", num(opts.radius, 0, 40, 18) + "px");
+  card.style.setProperty("--bgop", num(opts.bgOpacity, 0, 1, 1));
+  card.style.setProperty("--bgc", hex(opts.color, "#2b2b2b"));
+  card.style.setProperty("--fg", hex(opts.fg, "#ffffff"));
+  card.style.setProperty("--font", (FONTS[opts.font] || FONTS.gowun) + ", 'Apple SD Gothic Neo', sans-serif");
+  card.style.setProperty("--maxw", num(opts.maxWidth, 200, 1200, 560) + "px");
+  $("label").textContent = String(opts.labelText ?? DEFAULTS.labelText).slice(0, 40);
+  shownKey = "";       // 글꼴·너비가 바뀌면 제목 흐름을 다시 계산
   render();
 }
 async function loadSettings() {
@@ -125,7 +177,6 @@ window.addEventListener("message", e => {
 
 let state = null;               // now_playing 한 줄
 const plCache = new Map();      // playlist_id → { cover, bg }
-let shownKey = "";
 
 async function playlistInfo(id) {
   if (!id) return {};
@@ -194,6 +245,7 @@ async function load() {
 }
 
 applyOptions();
+if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(fitTitle));
 if (!PREVIEW) loadSettings();
 
 if (TEST) {
