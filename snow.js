@@ -330,6 +330,147 @@
   hat();
   const titleEl = document.getElementById("siteTitle");
   if (titleEl) new MutationObserver(() => { if (!titleEl.querySelector(".xmas-hat")) hat(); }).observe(titleEl, { childList: true, characterData: true, subtree: true });
+
+  /* ---------- 장식 4. 재생 화면: 유튜브 플레이어 뒤로 살짝 겹친 트리(왼쪽)·선물 더미(오른쪽) ----------
+     플레이어는 건드리지 않음(옮기면 영상이 다시 로딩됨). 플레이어가 있는 칸에 붙이고 위치만 맞춤.
+     플레이어가 항상 맨 앞이라 영상을 가리지 않음. 화면이 좁으면(플레이어 옆자리가 없으면) 숨김. */
+  (function () {
+    const yt = document.querySelector(".yt-wrap"), col = yt && yt.parentElement;
+    if (!yt || !col) return;
+    const st = document.createElement("style");
+    st.textContent = `
+      .yt-wrap { position: relative; z-index: 3; }
+      .xmas-yt { position: absolute; z-index: 2; pointer-events: none; }
+      .xmas-yt svg { width: 100%; height: auto; display: block; overflow: visible; }
+      .xmas-yt .xt-tw { animation: xmasTw var(--d, 2.6s) ease-in-out infinite; animation-delay: var(--o, 0s); }
+      body.xmas-off .xmas-yt { display: none; }
+      @media (max-width: 900px) { .xmas-yt { display: none; } }`;
+    document.head.appendChild(st);
+    if (getComputedStyle(col).position === "static") col.style.position = "relative";
+    function tree() {
+      let S = 17; const R = () => ((S = (S * 9301 + 49297) % 233280) / 233280);
+      const cx = 100;
+      // 층: [꼭대기 y, 아래 y, 반폭] — 위층이 아래층 위로 겹침
+      const tiers = [[30, 86, 38], [56, 122, 56], [86, 160, 74], [120, 200, 92], [156, 238, 110]];
+      let layers = "", clip = "", needles = "", snow = "", lights = "", orns = "";
+
+      // 아래층부터 그려야 위층이 위로 겹침
+      for (let i = tiers.length - 1; i >= 0; i--) {
+        const [ty, by, hw] = tiers[i];
+        // 바깥 선: 꼭대기에서 오른쪽 아래로 살짝 오목하게, 아래 가장자리는 들쭉날쭉한 잎 끝
+        const teeth = 7 + i * 2;
+        let d = `M${cx} ${ty} Q${cx + hw * 0.42} ${ty + (by - ty) * 0.62} ${cx + hw} ${by}`;
+        for (let k = teeth; k >= 0; k--) {
+          const x = cx - hw + (2 * hw) * k / teeth;
+          const dip = k % 2 ? 7 + R() * 5 : 0;            // 홀수 점은 위로 들어감 → 뾰족한 잎 끝
+          d += ` L${(x + (R() - .5) * 3).toFixed(1)} ${(by - dip + (k % 2 ? 0 : R() * 3)).toFixed(1)}`;
+        }
+        d += ` Q${cx - hw * 0.42} ${ty + (by - ty) * 0.62} ${cx} ${ty} Z`;
+        // 위층이 아래층에 드리우는 그늘은 필터로 (층 경계가 선이 아니라 그늘로 보이게)
+        layers += `<path d="${d}" fill="url(#xt-tg)" filter="url(#xt-ts)"/>`;
+        clip += `<path d="${d}"/>`;
+        // 잎 결: 아래 가장자리 근처 짧은 획
+        for (let k = 0; k < 10 + i * 4; k++) {
+          const t = R(), x = cx - hw * 0.92 + 2 * hw * 0.92 * t, y = by - 6 - R() * (14 + i * 3);
+          const edge = Math.abs(t - .5) * 2;               // 가장자리일수록 바깥으로 기울게
+          const ang = (t < .5 ? -1 : 1) * (20 + edge * 40) * Math.PI / 180;
+          const len = 6 + R() * 6;
+          needles += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + Math.sin(ang) * len).toFixed(1)}" y2="${(y + Math.cos(ang) * len).toFixed(1)}" stroke="${R() < .5 ? '#3d9a5c' : '#123f25'}" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>`;
+        }
+        // 눈: 가장자리 위 군데군데 뭉쳐 있는 덩어리 (줄 맞춰 놓지 않음)
+        const clumps = 2 + Math.round(i * 0.8);
+        for (let k = 0; k < clumps; k++) {
+          const t = (k + .3 + R() * .4) / clumps, x = cx - hw + 2 * hw * t, y = by - 9 - R() * 4;
+          const w = 5 + R() * 6 + i * 1.1;
+          snow += `<path d="M${(x - w).toFixed(1)} ${(y + 3).toFixed(1)} Q${(x - w * .6).toFixed(1)} ${(y - 4).toFixed(1)} ${x.toFixed(1)} ${(y - 3 - R() * 2).toFixed(1)} Q${(x + w * .7).toFixed(1)} ${(y - 4).toFixed(1)} ${(x + w).toFixed(1)} ${(y + 2).toFixed(1)} Q${x.toFixed(1)} ${(y + 6).toFixed(1)} ${(x - w).toFixed(1)} ${(y + 3).toFixed(1)} Z" fill="url(#xt-sn)"/>`;
+        }
+        // 전구: 층마다 트리를 감싸듯 아래로 처진 곡선 (앞쪽만 보이게)
+        if (i > 0) {
+          const ly = ty + (by - ty) * 0.55, lw = hw * 0.62, sag = 10 + i * 2;
+          lights += `<path d="M${cx - lw} ${ly - 6} Q${cx} ${ly + sag} ${cx + lw} ${ly - 2}" fill="none" stroke="#3a2f1c" stroke-width=".9" opacity=".55"/>`;
+          const LC = ["#ffe39a", "#ff7b8a", "#8fd8ff", "#ffe39a", "#b6ffbf"];
+          for (let t = .1; t < 1; t += .16) {
+            const x = (1 - t) * (1 - t) * (cx - lw) + 2 * (1 - t) * t * cx + t * t * (cx + lw);
+            const y = (1 - t) * (1 - t) * (ly - 6) + 2 * (1 - t) * t * (ly + sag) + t * t * (ly - 2);
+            const c = LC[Math.floor(R() * LC.length)];
+            lights += `<g class="xt-tw" style="--d:${(1.8 + R() * 2).toFixed(2)}s;--o:${(-R() * 3).toFixed(2)}s">
+              <circle cx="${x.toFixed(1)}" cy="${(y + 2).toFixed(1)}" r="5.5" fill="${c}" opacity=".3" style="filter:blur(1.5px)"/>
+              <circle cx="${x.toFixed(1)}" cy="${(y + 2).toFixed(1)}" r="2.3" fill="${c}"/></g>`;
+          }
+        }
+        // 오너먼트: 잎 끝에 매달린 것처럼
+        const OC = [["#e0303f", "#8e1522"], ["#f0c03a", "#9a7008"], ["#3b7de0", "#183f7f"], ["#e8eef5", "#8b97a6"]];
+        const on = 1 + Math.round(i * 0.7);
+        for (let k = 0; k < on; k++) {
+          const t = (k + .5) / on + (R() - .5) * .12, x = cx - hw * .8 + 1.6 * hw * t, y = by - 4 - R() * 18;
+          const [c1, c2] = OC[Math.floor(R() * OC.length)], r = 4.6 + R() * 1.6;
+          orns += `<line x1="${x.toFixed(1)}" y1="${(y - r - 5).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - r).toFixed(1)}" stroke="#d8c58c" stroke-width=".8"/>
+            <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${c1}"/>
+            <path d="M${(x + r * .1).toFixed(1)} ${(y - r).toFixed(1)} A${r} ${r} 0 0 1 ${(x + r).toFixed(1)} ${(y + r * .1).toFixed(1)} A${r} ${r} 0 0 1 ${(x - r * .2).toFixed(1)} ${(y + r).toFixed(1)} Z" fill="${c2}" opacity=".45"/>
+            <circle cx="${(x - r * .35).toFixed(1)}" cy="${(y - r * .35).toFixed(1)}" r="${(r * .28).toFixed(1)}" fill="#fff" opacity=".75"/>`;
+        }
+      }
+      const star = `<g style="filter:drop-shadow(0 0 8px #ffd76a) drop-shadow(0 0 16px rgba(255,215,106,.5))">
+        <path d="M100 6 L105.5 21 L121 21 L108.5 30.5 L113 46 L100 36.5 L87 46 L91.5 30.5 L79 21 L94.5 21 Z" fill="url(#xt-st)"/></g>`;
+      const trunk = `<path d="M92 228 L108 228 L110 252 L90 252 Z" fill="#5c3a20"/><path d="M100 228 L108 228 L110 252 L101 252 Z" fill="#3f2715"/>`;
+      const mound = `<path d="M8 262 Q30 246 70 250 Q100 244 130 250 Q172 246 194 262 Z" fill="url(#xt-gm)"/>`;
+      function gift(x, y, w, h, c1, c2, rib) {
+        return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2.5" fill="${c1}"/>
+          <rect x="${x + w * .62}" y="${y}" width="${w * .38}" height="${h}" rx="2.5" fill="${c2}" opacity=".55"/>
+          <rect x="${x + w / 2 - 3}" y="${y}" width="6" height="${h}" fill="${rib}"/>
+          <rect x="${x}" y="${y + h * .32}" width="${w}" height="5" fill="${rib}"/>
+          <path d="M${x + w / 2} ${y} C${x + w / 2 - 12} ${y - 12} ${x + w / 2 - 16} ${y - 2} ${x + w / 2} ${y} C${x + w / 2 + 12} ${y - 12} ${x + w / 2 + 16} ${y - 2} ${x + w / 2} ${y} Z" fill="${rib}"/></g>`;
+      }
+      const gifts = gift(36, 238, 38, 24, "#d62839", "#7d1420", "#f2c14e") + gift(128, 244, 34, 19, "#2a6fdb", "#163f80", "#f4f8ff") + gift(100, 248, 24, 15, "#2f9e5b", "#175e33", "#ffd36b");
+      return `<svg viewBox="0 0 200 272" aria-hidden="true">
+        <defs>
+          <linearGradient id="xt-tg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="40">
+            <stop offset="0" stop-color="#2f8f52"/><stop offset=".5" stop-color="#22713f"/><stop offset="1" stop-color="#134a2a"/></linearGradient>
+          <filter id="xt-ts" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="2.2" flood-color="#06180d" flood-opacity=".55"/></filter>
+          <linearGradient id="xt-sn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfe0f1"/></linearGradient>
+          <linearGradient id="xt-gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f9ff"/><stop offset="1" stop-color="#c7d8ea"/></linearGradient>
+          <linearGradient id="xt-st" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2a8"/><stop offset="1" stop-color="#f3b62a"/></linearGradient>
+        </defs>
+        <clipPath id="xt-tc">${clip}</clipPath>
+        ${trunk}${layers}<g clip-path="url(#xt-tc)">${needles}</g>${lights}${snow}${orns}${mound}${gifts}${star}</svg>`;
+    }
+    function giftPile() {
+      function gift(x, y, w, h, c1, c2, rib, snowTop) {
+        return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${c1}"/>
+          <rect x="${x + w * .62}" y="${y}" width="${w * .38}" height="${h}" rx="3" fill="${c2}" opacity=".5"/>
+          <rect x="${x}" y="${y}" width="${w}" height="${h * .14}" rx="3" fill="#fff" opacity=".14"/>
+          <rect x="${x + w / 2 - 4}" y="${y}" width="8" height="${h}" fill="${rib}"/>
+          <rect x="${x}" y="${y + h * .34}" width="${w}" height="7" fill="${rib}"/>
+          <path d="M${x + w / 2} ${y} C${x + w / 2 - 16} ${y - 16} ${x + w / 2 - 22} ${y - 2} ${x + w / 2} ${y} C${x + w / 2 + 16} ${y - 16} ${x + w / 2 + 22} ${y - 2} ${x + w / 2} ${y} Z" fill="${rib}"/>
+          ${snowTop ? `<path d="M${x + 2} ${y + 1} Q${x + w * .25} ${y - 5} ${x + w * .45} ${y} Q${x + w * .6} ${y + 3} ${x + 4} ${y + 4} Z" fill="#f4f9ff"/>` : ""}</g>`;
+      }
+      return `<svg viewBox="0 0 200 150" aria-hidden="true">
+        <path d="M0 148 Q30 132 80 136 Q130 130 200 148 Z" fill="#e9f2fb" opacity=".9"/>
+        ${gift(96, 70, 80, 72, "#2a6fdb", "#163f80", "#f4f8ff", true)}
+        ${gift(20, 82, 70, 60, "#d62839", "#7d1420", "#f2c14e", false)}
+        ${gift(52, 30, 54, 46, "#2f9e5b", "#175e33", "#ffd36b", true)}
+        ${gift(150, 112, 42, 32, "#f0c03a", "#9a7008", "#d62839", false)}
+      </svg>`;
+    }
+    const treeEl = document.createElement("div"), giftEl = document.createElement("div");
+    treeEl.className = giftEl.className = "xmas-yt";
+    treeEl.innerHTML = tree(); giftEl.innerHTML = giftPile();
+    col.appendChild(treeEl); col.appendChild(giftEl);
+    function place() {
+      const x = yt.offsetLeft, y = yt.offsetTop, w = yt.offsetWidth, h = yt.offsetHeight;
+      const yr = yt.getBoundingClientRect(), cr = col.getBoundingClientRect();
+      // 남는 자리에 맞춰 크기 조절: 트리는 화면 왼쪽 끝을, 선물은 오른쪽 곡 목록 칸을 넘지 않게
+      const tw = Math.min(190, (yr.left - 6) / 0.72), gw = Math.min(200, (cr.right - yr.right + 24) / 0.7);
+      const th = tw * 272 / 200, gh = gw * 150 / 200;
+      treeEl.style.visibility = tw < 85 ? "hidden" : "";
+      giftEl.style.visibility = gw < 85 ? "hidden" : "";
+      Object.assign(treeEl.style, { width: tw + "px", left: (x - tw * 0.72) + "px", top: (y + h - th + 14 * tw / 190) + "px" });
+      Object.assign(giftEl.style, { width: gw + "px", left: (x + w - gw * 0.3) + "px", top: (y + h - gh + 10 * gw / 200) + "px" });
+    }
+    place();
+    window.addEventListener("resize", place);
+    if (window.ResizeObserver) new ResizeObserver(place).observe(col);
+  })();
   })();
 
   if (on) start(); else cv.style.display = "none";
