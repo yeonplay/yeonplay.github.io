@@ -46,7 +46,27 @@
   .anim-pop .card.show.swap { --hk: .6; }
   .pm-dim .card.show.paused:not(.swap) { opacity: .45; }
   .no-cover .card { padding-left: 18px; }
-  .row { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .row { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0;
+         overflow: clip; overflow-clip-margin: 10px; }   /* 곡 전환 때 글자가 카드 밖으로 안 나가게 */
+  /* 장식이 카드 밖으로 나올 수 있게 카드는 안 자르고, 배경만 둥글게 자름 */
+  .card { overflow: visible !important; }
+  .back { border-radius: inherit; overflow: hidden; }
+
+  /* ---------- 크리스마스 장식 ---------- */
+  .ox { position: absolute; pointer-events: none; }
+  .ox svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .ox-cap { left: -4px; right: -4px; top: -17px; height: 32px; z-index: 5; }
+  .ox-hat { width: 78px; height: 78px; top: -44px; z-index: 7; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
+  .ox-hat.l { left: -30px; transform: rotate(-26deg); }
+  .ox-hat.r { right: -30px; transform: scaleX(-1) rotate(-26deg); }
+  .ox-holly { width: 86px; height: 67px; top: -24px; z-index: 6; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+  .ox-holly.r { right: -18px; }
+  .ox-holly.l { left: -18px; transform: scaleX(-1); }
+  .ox-lights { left: 12px; right: 12px; top: -6px; height: 26px; z-index: 6; }
+  .ox-lights.under-cap { top: 6px; }
+  .ox-lights .tw { animation: oxTw var(--d, 2.4s) ease-in-out infinite; animation-delay: var(--o, 0s); }
+  @keyframes oxTw { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  .ox-snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .leaving { position: absolute !important; pointer-events: none; }
   .round .cover .art.leaving { animation: none; }      /* 곡이 바뀔 때 잠깐 남는 이전 곡 */
   .fill.reset { transition: width var(--cdur, .5s) ease; }   /* 곡이 바뀌면 바가 부드럽게 처음으로 */
@@ -151,7 +171,9 @@ const DEFAULTS = { pos: "bl", scale: 1, margin: 16, style: "theme", color: "#2b2
                    font: "gowun", fg: "#ffffff", label: true, labelText: "♪ 지금 재생",
                    cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
                    maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left", labelAlign: "same",
-                   coverSize: 92, progress: true, time: true, timeFormat: "remain", barHeight: 4, barWidth: 100, barAlign: "same",
+                   coverSize: 92,
+                   xmas: true, xmasCap: true, xmasHat: true, xmasHatPos: "left", xmasHolly: true, xmasHollyPos: "right",
+                   xmasSnow: true, xmasSnowAmount: 24, xmasLights: false, progress: true, time: true, timeFormat: "remain", barHeight: 4, barWidth: 100, barAlign: "same",
                    barColorMode: "text", barColor: "#ffffff", anim: "slide", animDur: 0.45, changeAnim: "fade", changeDur: 0.5, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
 const POS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"];
 const FONTS = { gowun: "'Gowun Dodum'", noto: "'Noto Sans KR'", dohyeon: "'Do Hyeon'", jua: "'Jua'" };
@@ -226,6 +248,10 @@ function applyOptions() {
   card.style.setProperty("--cdur", num(opts.changeDur, 0.1, 2, 0.5) + "s");
   card.style.setProperty("--cardw", num(opts.width, 200, 1600, 440) + "px");
   $("label").textContent = String(opts.labelText ?? DEFAULTS.labelText).slice(0, 40);
+  // 크리스마스 장식이 카드 밖(위·양옆)으로 나오는 만큼 소스 안에 여유를 둠
+  const sc0 = num(opts.scale, 0.4, 2.5, 1), m0 = num(opts.margin, 0, 300, 16);
+  wrap.style.padding = xmasOn() ? `${m0 + 46 * sc0}px ${m0 + 34 * sc0}px ${m0}px ${m0 + 34 * sc0}px` : "";
+  drawXmas();
   shownKey = "";       // 글꼴·너비가 바뀌면 제목 흐름을 다시 계산
   render();
 }
@@ -476,7 +502,8 @@ function reportSize() {
   const w = opts.widthMode === "auto"
     ? card.offsetWidth - text.offsetWidth + num(opts.maxWidth, 200, 1200, 560)
     : card.offsetWidth;
-  const size = { w: Math.ceil(w * sc + m * 2), h: Math.ceil(card.offsetHeight * sc + m * 2) };
+  const ex = xmasOn() ? { w: 68, h: 46 } : { w: 0, h: 0 };   // 크리스마스 장식 여유
+  const size = { w: Math.ceil((w + ex.w) * sc + m * 2), h: Math.ceil((card.offsetHeight + ex.h) * sc + m * 2) };
   window.parent.postMessage({ type: "overlay-size", ...size }, location.origin);
 }
 
@@ -484,6 +511,103 @@ async function load() {
   const { data, error } = await db.from("now_playing").select("*").eq("id", 1).maybeSingle();
   if (!error && data && keepRow(data)) { liveState = data; pick(); }
 }
+
+/* =========================================================
+   크리스마스 장식 (쌓인 눈·산타 모자·호랑가시나무·카드 안 눈·전구 줄)
+   XMAS_END가 지나면 설정과 상관없이 꺼짐
+   ========================================================= */
+const XMAS_END = "2027-01-07";
+function xmasOn() { return !!opts.xmas && Date.now() < new Date(XMAS_END + "T00:00:00+09:00").getTime(); }
+let oxRnd = 9;
+const OR = () => ((oxRnd = (oxRnd * 9301 + 49297) % 233280) / 233280);
+function oxCap(W) {
+  oxRnd = 9;
+  const top0 = 16; let shapes = `<rect x="4" y="${top0 - 5}" width="${W - 8}" height="10" rx="5"/>`;
+  for (let x = 8; x < W - 8; x += 9 + OR() * 9) {
+    const t = x / W, env = Math.sin(Math.PI * t) ** 0.35, rad = 4 + env * (4.5 + OR() * 4);
+    shapes += `<ellipse cx="${x.toFixed(1)}" cy="${(top0 - 2 - env * 3 + OR() * 2).toFixed(1)}" rx="${(rad * 1.25).toFixed(1)}" ry="${rad.toFixed(1)}"/>`;
+  }
+  for (let x = 16; x < W - 16; x += 22 + OR() * 40) if (OR() < .5) shapes += `<ellipse cx="${x.toFixed(1)}" cy="${(top0 + 4 + OR() * 2).toFixed(1)}" rx="${(4 + OR() * 4).toFixed(1)}" ry="${(2.6 + OR() * 2.4).toFixed(1)}"/>`;
+  shapes += `<ellipse cx="7" cy="${top0 + 1}" rx="7" ry="6"/><ellipse cx="${W - 7}" cy="${top0 + 1}" rx="7" ry="6"/>`;
+  return `<svg viewBox="0 0 ${W} 32" preserveAspectRatio="none"><defs><linearGradient id="oxs" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#c9d9ea" stop-opacity="0"/><stop offset=".5" stop-color="#c9d9ea" stop-opacity="0"/><stop offset="1" stop-color="#aec4dc"/></linearGradient>
+    <filter id="oxf" x="-5%" y="-40%" width="110%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="1.4" flood-color="#000" flood-opacity=".3"/></filter></defs>
+    <mask id="oxm"><g fill="#fff">${shapes}</g></mask><g fill="#fdfeff" filter="url(#oxf)">${shapes}</g>
+    <rect x="0" y="0" width="${W}" height="32" fill="url(#oxs)" mask="url(#oxm)"/></svg>`;
+}
+const OX_HAT = `<svg viewBox="0 0 100 100"><path d="M20 76 C26 46 46 22 74 12 C70 22 70 34 74 44 C80 54 86 62 88 72 Z" fill="#d6283a"/>
+  <path d="M48 32 C56 22 66 16 74 12 C71 22 70 32 73 42 C66 38 57 34 48 32 Z" fill="#a81b2b" opacity=".55"/>
+  <path d="M12 72 C30 66 66 64 94 70 C96 76 96 84 92 88 C66 82 32 84 12 90 C8 84 8 77 12 72 Z" fill="#fff"/><circle cx="76" cy="11" r="9" fill="#fff"/></svg>`;
+const OX_HOLLY = `<svg viewBox="0 0 64 50">
+  <path d="M30 26 C22 14 10 12 2 16 C8 18 8 24 4 28 C10 27 13 31 12 36 C18 32 24 32 30 26 Z" fill="#1f6b3a"/>
+  <path d="M30 26 C24 20 14 18 6 20" stroke="#4fa36b" stroke-width="1.2" fill="none"/>
+  <path d="M34 26 C42 12 54 8 62 10 C57 14 58 20 62 24 C56 24 53 28 54 33 C48 30 41 31 34 26 Z" fill="#26803f"/>
+  <path d="M34 26 C42 18 52 14 60 12" stroke="#59b877" stroke-width="1.2" fill="none"/>
+  <circle cx="30" cy="30" r="5.2" fill="#d6283a"/><circle cx="38" cy="32" r="4.6" fill="#c11f30"/><circle cx="33" cy="37" r="4.6" fill="#e0303f"/>
+  <circle cx="28.5" cy="28.5" r="1.5" fill="#fff" opacity=".7"/><circle cx="36.8" cy="30.6" r="1.2" fill="#fff" opacity=".6"/></svg>`;
+function oxLights(W) {
+  oxRnd = 21;
+  const C = ["#ff6b7a", "#ffe08a", "#8fd8ff", "#9dffb0", "#ffd36b"];
+  const n = Math.max(2, Math.round(W / 110)), seg = W / n;
+  let d = "M0 4", out = "";
+  for (let i = 0; i < n; i++) d += ` Q${(i + .5) * seg} 18 ${(i + 1) * seg} 4`;
+  const count = Math.round(W / 24);
+  for (let k = 0; k < count; k++) {
+    const x = (k + .5) / count * W, u = (x % seg) / seg, y = 4 + 14 * 2 * u * (1 - u);
+    const c = C[k % C.length];
+    out += `<g class="tw" style="--d:${(1.8 + OR() * 2).toFixed(2)}s;--o:${(-OR() * 3).toFixed(2)}s">
+      <circle cx="${x.toFixed(1)}" cy="${(y + 4).toFixed(1)}" r="5" fill="${c}" opacity=".3" style="filter:blur(1.5px)"/>
+      <ellipse cx="${x.toFixed(1)}" cy="${(y + 4).toFixed(1)}" rx="2.2" ry="3.2" fill="${c}"/></g>`;
+  }
+  return `<svg viewBox="0 0 ${W} 26"><path d="${d}" fill="none" stroke="#2f3a2f" stroke-width="1.2"/>${out}</svg>`;
+}
+// 카드 안에 내리는 눈 (배경 위, 글자 아래)
+let oxSnowRaf = 0, oxFlakes = [], oxCv = null;
+function oxSnowStart(n) {
+  const back = document.querySelector(".card .back");
+  oxCv = document.createElement("canvas"); oxCv.className = "ox-snow ox-el"; back.appendChild(oxCv);
+  const g = oxCv.getContext("2d");
+  oxFlakes = Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), r: .7 + Math.random() * 1.9,
+    v: .025 + Math.random() * .05, ph: Math.random() * 6.3, a: .35 + Math.random() * .5 }));
+  let last = 0;
+  const frame = t => {
+    oxSnowRaf = requestAnimationFrame(frame);
+    const dt = Math.min(.05, (t - (last || t)) / 1000); last = t;
+    const w = oxCv.clientWidth, h = oxCv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    if (!w || !h) return;
+    if (oxCv.width !== Math.round(w * dpr)) { oxCv.width = Math.round(w * dpr); oxCv.height = Math.round(h * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.fillStyle = "#fff";
+    for (const f of oxFlakes) {
+      f.y += f.v * dt * (120 / h) * 2; f.ph += dt * .8;
+      if (f.y > 1.05) { f.y = -.05; f.x = Math.random(); }
+      g.globalAlpha = f.a; g.beginPath(); g.arc(f.x * w + Math.sin(f.ph) * 6, f.y * h, f.r, 0, 6.29); g.fill();
+    }
+  };
+  oxSnowRaf = requestAnimationFrame(frame);
+}
+function drawXmas() {
+  cancelAnimationFrame(oxSnowRaf); oxSnowRaf = 0;
+  document.querySelectorAll(".ox-el").forEach(e => e.remove());
+  if (!xmasOn()) return;
+  const card = $("card");
+  const add = (cls, html) => { const d = document.createElement("div"); d.className = "ox ox-el " + cls; d.innerHTML = html; card.appendChild(d); return d; };
+  const W = card.offsetWidth;
+  if (opts.xmasCap) add("ox-cap", oxCap(W + 8));
+  if (opts.xmasLights) add("ox-lights" + (opts.xmasCap ? " under-cap" : ""), oxLights(Math.max(100, W - 24)));
+  if (opts.xmasHat) add("ox-hat " + (opts.xmasHatPos === "right" ? "r" : "l"), OX_HAT);
+  if (opts.xmasHolly) add("ox-holly " + (opts.xmasHollyPos === "left" ? "l" : "r"), OX_HOLLY);
+  if (opts.xmasSnow) oxSnowStart(Math.round(num(opts.xmasSnowAmount, 4, 80, 24)));
+}
+// 카드 너비가 바뀌면(제목에 맞춤 등) 쌓인 눈·전구 줄을 새 너비로 다시 그림
+let oxLastW = 0;
+if (window.ResizeObserver) new ResizeObserver(() => {
+  const W = $("card").offsetWidth;
+  if (Math.abs(W - oxLastW) > 2 && xmasOn() && (opts.xmasCap || opts.xmasLights)) {
+    oxLastW = W;
+    const cap = document.querySelector(".ox-cap"); if (cap) cap.innerHTML = oxCap(W + 8);
+    const li = document.querySelector(".ox-lights"); if (li) li.innerHTML = oxLights(Math.max(100, W - 24));
+  }
+}).observe($("card"));
 
 applyOptions();
 if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(fitAll));

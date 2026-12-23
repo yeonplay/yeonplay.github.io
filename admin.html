@@ -113,8 +113,8 @@
   .ov-row { display: flex; gap: 10px; align-items: center; }
   .ov-row input[type=color] { width: 44px; height: 32px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: none; cursor: pointer; }
   .ov-right { position: sticky; top: 12px; min-width: 0; }
-  .ov-tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
-  .ov-tabs button { background: none; border: 0; border-radius: 8px; padding: 7px 7px; cursor: pointer; font-size: 14px; opacity: .65; }
+  .ov-tabs { display: flex; gap: 0; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  .ov-tabs button { background: none; border: 0; border-radius: 8px; padding: 7px 6px; white-space: nowrap; cursor: pointer; font-size: 14px; opacity: .65; }
   .ov-tabs button:hover { opacity: 1; background: rgba(255,255,255,.06); }
   .ov-tabs button.sel { opacity: 1; background: rgba(255,255,255,.12); }
   .ov-group.off { display: none; }
@@ -223,9 +223,9 @@
         <div class="ov-grid">
           <div class="ov-fields">
             <div class="ov-tabs" id="ovTabs">
-              <button type="button" data-tab="size">크기·자리</button><button type="button" data-tab="look">배경</button>
-              <button type="button" data-tab="text">글자</button><button type="button" data-tab="bar">재생 바</button>
-              <button type="button" data-tab="fx">효과</button>
+              <button type="button" data-tab="size">크기</button><button type="button" data-tab="look">배경</button>
+              <button type="button" data-tab="text">글자</button><button type="button" data-tab="bar">재생바</button>
+              <button type="button" data-tab="fx">효과</button><button type="button" data-tab="xmas">크리스마스</button>
               <button type="button" data-tab="live">방송</button>
             </div>
             <div class="ov-group" data-tab="live"><h3>방송 연동</h3>
@@ -337,6 +337,26 @@
                   <input type="color" data-key="barColor" id="ovBarColor">
                 </div></label>
               <p class="hint" style="margin:0">재생 화면이 보내 준 위치를 기준으로 오버레이가 스스로 바를 움직여요. 위치를 옮기면 0.5초 뒤 맞춰져요.</p>
+            </div>
+
+            <div class="ov-group" data-tab="xmas"><h3>크리스마스 장식</h3>
+              <label class="check"><input type="checkbox" data-key="xmas"> 크리스마스 장식 쓰기</label>
+              <div id="ovXmasOpts" style="display:flex;flex-direction:column;gap:12px">
+                <label class="check"><input type="checkbox" data-key="xmasCap"> 카드 위에 쌓인 눈</label>
+                <label class="check"><input type="checkbox" data-key="xmasHat"> 산타 모자</label>
+                <div class="seg" data-key="xmasHatPos" id="ovHatPos">
+                  <button type="button" data-v="left">왼쪽 모서리</button><button type="button" data-v="right">오른쪽 모서리</button>
+                </div>
+                <label class="check"><input type="checkbox" data-key="xmasHolly"> 호랑가시나무</label>
+                <div class="seg" data-key="xmasHollyPos" id="ovHollyPos">
+                  <button type="button" data-v="left">왼쪽 모서리</button><button type="button" data-v="right">오른쪽 모서리</button>
+                </div>
+                <label class="check"><input type="checkbox" data-key="xmasSnow"> 카드 안에 내리는 눈</label>
+                <label class="field" id="ovSnowAmt"><span>눈의 양 <b data-out="xmasSnowAmount"></b></span>
+                  <input type="range" data-key="xmasSnowAmount" min="6" max="70" step="2"></label>
+                <label class="check"><input type="checkbox" data-key="xmasLights"> 전구 줄</label>
+              </div>
+              <p class="hint" style="margin:0">장식이 카드 위·양옆으로 조금 나와서 추천 소스 크기가 그만큼 커져요. 2027년 1월 7일부터는 설정과 상관없이 자동으로 꺼져요.</p>
             </div>
 
             <div class="ov-group" data-tab="fx"><h3>효과</h3>
@@ -950,12 +970,14 @@ boot();
                 font: "gowun", fg: "#ffffff", label: true, labelText: "♪ 지금 재생",
                 cover: true, coverShape: "square", spin: false, eq: true, artist: true, playlist: true,
                 maxWidth: 560, widthMode: "fixed", width: 440, overflow: "scroll", align: "left", labelAlign: "same",
-                coverSize: 92, progress: true, time: true, timeFormat: "remain", barHeight: 4, barWidth: 100, barAlign: "same",
+                coverSize: 92,
+                xmas: true, xmasCap: true, xmasHat: true, xmasHatPos: "left", xmasHolly: true, xmasHollyPos: "right",
+                xmasSnow: true, xmasSnowAmount: 24, xmasLights: false, progress: true, time: true, timeFormat: "remain", barHeight: 4, barWidth: 100, barAlign: "same",
                 barColorMode: "text", barColor: "#ffffff", anim: "slide", animDur: 0.45, changeAnim: "fade", changeDur: 0.5, pausedMode: "hide", hideDelay: 3, hidden: false, autoLive: false };
   const POS_NAME = { tl: "왼쪽 위", tc: "가운데 위", tr: "오른쪽 위", ml: "왼쪽 가운데", mc: "정중앙",
                      mr: "오른쪽 가운데", bl: "왼쪽 아래", bc: "가운데 아래", br: "오른쪽 아래" };
   const FMT = { scale: v => "×" + Number(v).toFixed(2), margin: v => v + "px", maxWidth: v => v + "px",
-                bgOpacity: v => Math.round(v * 100) + "%", radius: v => v + "px", width: v => v + "px", coverSize: v => v + "px", barHeight: v => v + "px", barWidth: v => v + "%", animDur: v => Number(v).toFixed(2) + "초", changeDur: v => Number(v).toFixed(2) + "초",
+                bgOpacity: v => Math.round(v * 100) + "%", radius: v => v + "px", width: v => v + "px", coverSize: v => v + "px", barHeight: v => v + "px", barWidth: v => v + "%", xmasSnowAmount: v => v + "개", animDur: v => Number(v).toFixed(2) + "초", changeDur: v => Number(v).toFixed(2) + "초",
                 hideDelay: v => +v ? v + "초 뒤" : "바로" };
   let ov = { ...DEF };
   const panel = $("ovPanel");
@@ -981,6 +1003,10 @@ boot();
     $("ovTimeFmtRow").classList.toggle("hidden", !ov.time);
     $("ovBarHRow").classList.toggle("hidden", !ov.progress);
     $("ovBarWRow").classList.toggle("hidden", !ov.progress && !ov.time);
+    $("ovXmasOpts").classList.toggle("hidden", !ov.xmas);
+    $("ovHatPos").classList.toggle("hidden", !ov.xmasHat);
+    $("ovHollyPos").classList.toggle("hidden", !ov.xmasHolly);
+    $("ovSnowAmt").classList.toggle("hidden", !ov.xmasSnow);
     $("ovBarARow").classList.toggle("hidden", !ov.progress && !ov.time);
     $("ovBarCRow").classList.toggle("hidden", !ov.progress);
     $("ovBarColor").classList.toggle("hidden", ov.barColorMode !== "custom");
