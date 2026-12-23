@@ -3,6 +3,7 @@
    - 배경과 화면 내용 사이에 그려서 플레이어·버튼을 가리지 않음
    - 클릭·스크롤을 막지 않음 (pointer-events: none)
    - 오른쪽 아래 ❄ 버튼으로 끄고 켤 수 있고, 선택은 이 브라우저에 기억됨
+   - '움직임 줄이기' 설정인 컴퓨터에서는 눈 개수를 반으로, 속도를 반으로
    - SEASON_END 날짜가 지나면 자동으로 꺼짐 (내년에 쓰려면 날짜만 바꾸면 됨)
    ========================================================= */
 (function () {
@@ -15,7 +16,8 @@
   let saved = null;
   try { saved = localStorage.getItem(KEY); } catch (e) {}
   let on = saved !== "off";
-  if (reduce && saved === null) on = false;                       // 움직임 줄이기 설정이면 기본은 끔
+  // 컴퓨터에 '움직임 줄이기'(윈도우: 애니메이션 효과 끔)가 켜져 있으면 눈을 줄이고 더 천천히
+  const CALM = reduce ? 0.5 : 1;
 
   /* ---------- 캔버스: 배경(z -2, -1) 위, 화면 내용 아래 ---------- */
   const cv = document.createElement("canvas");
@@ -78,7 +80,7 @@
       x: Math.random() * W,
       y: randomY ? Math.random() * H : -10 - Math.random() * 40,
       layer,
-      speed: 18 + depth * 42 + Math.random() * 10,       // 초당 px
+      speed: (18 + depth * 42 + Math.random() * 10) * CALM,   // 초당 px
       sway: 8 + Math.random() * 22,                       // 좌우 흔들림 폭
       swaySpeed: 0.4 + Math.random() * 0.9,
       phase: Math.random() * Math.PI * 2,
@@ -90,7 +92,7 @@
     W = window.innerWidth; H = window.innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const want = Math.max(50, Math.min(260, Math.round(W * H / 7000)));
+    const want = Math.round(Math.max(50, Math.min(260, W * H / 7000)) * CALM);
     while (flakes.length < want) flakes.push(makeFlake(true));
     flakes.length = want;
   }
