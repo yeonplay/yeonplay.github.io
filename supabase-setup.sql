@@ -155,6 +155,7 @@ create table if not exists public.play_errors (
 );
 
 alter table public.play_errors enable row level security;
+grant select, delete on public.play_errors to authenticated;   -- 관리자 확인은 아래 규칙에서
 
 drop policy if exists "play_errors: admin read" on public.play_errors;
 create policy "play_errors: admin read" on public.play_errors
