@@ -117,9 +117,8 @@
     if (cores.some(c => (" " + norm(c) + " ").includes(" " + S + " "))) return null;
     const wins = [...new Set(cores.flatMap(windows))];
     const full = w => sp.artist + " - " + w + (sp.note ? " " + sp.note : "");
-    // 띄어쓰기: 사이트 쪽이 덜 띄어 쓴 경우만 (사이트가 더 띄어 쓴 건 영상 제목 쪽 문제인 경우가 많음)
-    const spaces = x => (norm(x).match(/ /g) || []).length;
-    for (const w of wins) if (ns(w) === SN && norm(w) !== S && spaces(w) > spaces(st)) return { label: "띄어쓰기", want: full(w), site: st, vid: w };
+    // 띄어쓰기: 글자는 같은데 띄어쓰기만 다른 경우 (덜 띄었든 더 띄었든). 영상 제목 쪽이 틀렸으면 '괜찮음'
+    for (const w of wins) if (ns(w) === SN && norm(w) !== S) return { label: "띄어쓰기", want: full(w), site: st, vid: w };
     if (wins.some(w => ns(w) === SN)) return null;
     const lim = SN.length <= 4 ? 1 : 2;
     let best = null;
