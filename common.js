@@ -24,7 +24,8 @@
   function normalizeTracks(tracks) {
     if (!Array.isArray(tracks)) return [];
     return tracks
-      .map(t => (typeof t === "string" ? { name: t, videoId: null } : { name: t.name || "", videoId: t.videoId || null }))
+      .map(t => (typeof t === "string" ? { name: t, videoId: null }
+                                       : { name: t.name || "", videoId: t.videoId || null, ...(t.ok ? { ok: t.ok } : {}) }))   // ok: 이름 점검에서 "괜찮음"
       .filter(t => t.name);
   }
 
