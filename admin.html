@@ -137,6 +137,34 @@
   .urlbox input { flex: 1; font-size: 13px; }
   @media (max-width: 1100px) { .ov-grid { grid-template-columns: 1fr; } .ov-right { position: static; } }
 
+  /* 왼쪽 목록 연도 구분 */
+  .years { display: flex; gap: 14px; align-items: baseline; padding: 2px 6px 0; font-size: 15px; }
+  .years button { background: none; border: 0; padding: 0; cursor: pointer; opacity: .35; transition: opacity .25s; }
+  .years button:hover { opacity: .7; }
+  .years button.on { opacity: 1; }
+  .years .lbl { font-size: 12px; opacity: .45; margin-right: -4px; }
+
+  /* ===== 재생 점검 ===== */
+  .chk h2 { font-weight: 400; font-size: 20px; margin-bottom: 6px; }
+  .chk h3 { font-weight: 400; font-size: 16px; margin: 30px 0 4px; display: flex; align-items: center; gap: 10px; }
+  .chk h3 .space { flex: 1; }
+  .chk .pbar.hidden { display: none; }
+  .cgroup { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .cgroup-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(255,255,255,.04); }
+  .cgroup-head .th { width: 34px; height: 34px; border-radius: 7px; background: rgba(255,255,255,.1) center/cover; flex: none; }
+  .cgroup-head .nm { flex: 1; min-width: 0; }
+  .cgroup-head .nm small { opacity: .55; margin-left: 6px; font-size: 12px; }
+  .crow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 10px; align-items: center;
+          padding: 8px 12px; border-top: 1px solid var(--line); font-size: 14px; }
+  .crow .no { font-size: 12px; opacity: .5; text-align: right; }
+  .crow .tn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow .tn small { display: block; font-size: 11px; opacity: .45; }
+  .crow .tags { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.12); white-space: nowrap; }
+  .tag.red { background: rgba(239,138,128,.22); color: var(--danger); }
+  .tag.yel { background: rgba(240,200,110,.18); color: #f0c86e; }
+  .chk-ok { margin-top: 16px; font-size: 15px; }
+
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(40,40,40,.97);
            padding: 10px 18px; border-radius: 10px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 20; max-width: 90vw; }
   .toast.show { opacity: 1; }
@@ -204,6 +232,7 @@
     <h1>플레이리스트 관리</h1>
     <span class="who" id="who"></span>
     <a class="btn small" href="index.html" target="_blank" rel="noopener">사이트 보기</a>
+    <button class="btn small" id="chkBtn">재생 점검</button>
     <button class="btn small" id="ovBtn">OBS 오버레이 설정</button>
     <button class="btn small" id="logoutBtn">로그아웃</button>
   </header>
@@ -211,10 +240,30 @@
     <aside>
       <button class="btn primary" id="newBtn">+ 새 플레이리스트</button>
       <button class="btn" id="buildBtn">＋ 곡 목록 텍스트로 만들기</button>
+      <div class="years hidden" id="years" aria-label="연도별로 보기"></div>
       <div id="items"></div>
     </aside>
     <main>
       <div id="editorEmpty" class="hint">왼쪽에서 플레이리스트를 고르거나 새로 만드세요.</div>
+
+      <!-- 재생 점검 -->
+      <section id="chkPanel" class="chk hidden">
+        <h2>재생 점검</h2>
+        <p class="hint">모든 플레이리스트의 유튜브 재생목록을 확인해서 <b>삭제·비공개</b>, <b>외부 재생 막힘</b>, <b>한국 지역 제한</b>, <b>연령 제한</b> 영상을 찾아요.
+          시청자 화면은 유튜브 재생목록을 그대로 틀기 때문에, 고칠 때는 유튜브 뮤직에서 그 곡을 지우거나 다른 영상으로 바꾼 뒤
+          이 페이지의 편집 화면에서 <b>곡 목록 불러오기 → 저장</b>을 누르면 돼요.</p>
+        <div class="bar">
+          <button type="button" class="btn primary" id="chkRun">점검 시작</button>
+          <span class="summary" id="chkSum"></span>
+        </div>
+        <div class="pbar hidden" id="chkBar"><i></i></div>
+        <div id="chkResult"></div>
+
+        <h3>시청자 화면에서 재생에 실패한 곡 <span class="space"></span>
+          <button type="button" class="btn small" id="chkFailClear">기록 모두 지우기</button></h3>
+        <p class="hint">누군가 사이트에서 틀었다가 오류로 넘어간 곡이 자동으로 모여요. 위 점검으로는 안 잡히는 저작권 차단도 여기서 보여요.</p>
+        <div id="chkFails"></div>
+      </section>
 
       <!-- OBS 오버레이 설정 -->
       <section id="ovPanel" class="ov hidden">
@@ -602,11 +651,31 @@ async function loadAll(selectId) {
   renderItems();
   if (selectId) select(selectId);
 }
+/* 연도 구분: 누르면 그 연도만, 다시 누르면 전체 (연도가 2개 이상일 때만 보임) */
+let yearSel = null;
+const yearOf = p => (p.playlist_date ? String(p.playlist_date).slice(0, 4) : null);
+function renderYears() {
+  const ys = [...new Set(all.map(yearOf).filter(Boolean))].sort((a, b) => b - a);
+  if (ys.length < 2 || !ys.includes(yearSel)) yearSel = null;
+  const nav = $("years");
+  nav.classList.toggle("hidden", ys.length < 2);
+  nav.innerHTML = "";
+  for (const y of ys) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = y;
+    b.classList.toggle("on", y === yearSel);
+    b.onclick = () => { yearSel = yearSel === y ? null : y; renderItems(); };
+    nav.appendChild(b);
+  }
+}
 function renderItems() {
   const box = $("items");
   box.innerHTML = "";
+  renderYears();
   if (!all.length) box.innerHTML = '<p class="hint" style="padding:8px">아직 플레이리스트가 없어요.</p>';
   for (const p of all) {
+    if (yearSel && yearOf(p) !== yearSel) continue;
     const d = document.createElement("div");
     d.className = "item" + (edit && edit.id === p.id ? " sel" : "");
     d.innerHTML = `<div class="th"></div><div class="meta">
@@ -683,6 +752,7 @@ function openEditor(p) {
   $("editorEmpty").classList.add("hidden");
   $("builder").classList.add("hidden");
   $("ovPanel").classList.add("hidden");
+  $("chkPanel").classList.add("hidden");
   $("editor").classList.remove("hidden");
   $("fTitle").value = p.title;
   $("fLink").value = p.yt_list_id ? "https://music.youtube.com/playlist?list=" + p.yt_list_id : "";
@@ -1069,6 +1139,7 @@ boot();
     $("editor").classList.add("hidden");
     $("editorEmpty").classList.add("hidden");
     $("builder").classList.add("hidden");
+    $("chkPanel").classList.add("hidden");
     panel.classList.remove("hidden");
     renderItems();
     fitFrame();
@@ -1151,6 +1222,198 @@ boot();
   $("ovCopy").onclick = async () => {
     try { await navigator.clipboard.writeText(overlayUrl); toast("주소를 복사했어요."); }
     catch (e) { $("ovUrl").select(); toast("주소를 선택했어요. Ctrl+C로 복사하세요."); }
+  };
+})();
+</script>
+<script>
+/* ===================== 재생 점검 =====================
+   1) 각 플리의 유튜브 재생목록(playlistItems)을 그대로 읽어 삭제·비공개 항목을 찾고
+   2) 영상 상태(videos: status, contentDetails)를 50개씩 조회해 외부 재생·지역·연령 제한을 확인
+   3) 시청자 화면에서 실제로 재생에 실패한 기록(play_errors)을 함께 보여줌 */
+(function () {
+  const YT = "https://www.googleapis.com/youtube/v3";
+  const panel = $("chkPanel");
+  const CODE_TXT = { 100: "삭제·비공개", 101: "외부 재생 막힘", 150: "외부 재생 막힘" };
+  let running = false;
+
+  $("chkBtn").onclick = () => {
+    if (!guardDirty()) return;
+    edit = null; dirty = false;
+    ["editor", "editorEmpty", "builder", "ovPanel"].forEach(id => $(id).classList.add("hidden"));
+    panel.classList.remove("hidden");
+    renderItems();
+    loadFails();
+  };
+
+  async function ytGet(path, params) {
+    const u = new URL(YT + path);
+    u.search = new URLSearchParams({ ...params, key: cfg.YOUTUBE_API_KEY });
+    const res = await fetch(u);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const reason = json.error && json.error.errors && json.error.errors[0] && json.error.errors[0].reason;
+      const e = new Error(reason || String(res.status));
+      e.reason = reason; e.status = res.status;
+      throw e;
+    }
+    return json;
+  }
+
+  /** 재생목록 항목 전체 (삭제·비공개 항목 포함) */
+  async function rawItems(listId) {
+    const out = [];
+    let pageToken = "";
+    for (let page = 0; page < 10; page++) {
+      const j = await ytGet("/playlistItems", { part: "snippet,status", maxResults: "50", playlistId: listId,
+                                                ...(pageToken ? { pageToken } : {}) });
+      for (const it of j.items || []) {
+        const sn = it.snippet || {};
+        out.push({ pos: (sn.position ?? out.length) + 1, videoId: sn.resourceId && sn.resourceId.videoId,
+                   title: sn.title || "", gone: !sn.videoOwnerChannelTitle,
+                   priv: it.status && it.status.privacyStatus === "private" });
+      }
+      pageToken = j.nextPageToken;
+      if (!pageToken) break;
+    }
+    return out;
+  }
+
+  /** 영상 상태 조회 (50개씩) → Map(videoId → item) */
+  async function videoInfo(ids) {
+    const map = new Map();
+    for (let i = 0; i < ids.length; i += 50) {
+      const j = await ytGet("/videos", { part: "status,contentDetails", id: ids.slice(i, i + 50).join(","), maxResults: "50" });
+      for (const v of j.items || []) map.set(v.id, v);
+    }
+    return map;
+  }
+
+  function problems(it, v) {
+    const out = [];
+    if (!v || it.gone) {
+      out.push(["red", it.priv || /private/i.test(it.title) ? "비공개" : "삭제됨"]);
+      return out;
+    }
+    const st = v.status || {}, cd = v.contentDetails || {};
+    if (st.privacyStatus === "private") out.push(["red", "비공개"]);
+    if (["deleted", "rejected", "failed"].includes(st.uploadStatus)) out.push(["red", "삭제·거부됨"]);
+    if (st.embeddable === false) out.push(["red", "외부 재생 막힘"]);
+    const rr = cd.regionRestriction;
+    if (rr && ((rr.blocked && rr.blocked.includes("KR")) || (rr.allowed && !rr.allowed.includes("KR"))))
+      out.push(["red", "한국에서 막힘"]);
+    if (cd.contentRating && cd.contentRating.ytRating === "ytAgeRestricted") out.push(["yel", "연령 제한"]);
+    return out;
+  }
+
+  const ytLink = id => id ? `<a class="btn small" href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}" target="_blank" rel="noopener">유튜브</a>` : "<span></span>";
+
+  $("chkRun").onclick = async () => {
+    if (running) return;
+    running = true;
+    const btn = $("chkRun"), bar = $("chkBar"), res = $("chkResult");
+    btn.disabled = true; btn.textContent = "점검 중…";
+    bar.classList.remove("hidden"); bar.firstElementChild.style.width = "0";
+    res.innerHTML = "";
+    const lists = all.filter(p => p.yt_list_id);
+    let bad = 0, total = 0, failedLists = [];
+    const fails = await fetchFails();
+    const failMap = new Map((fails || []).map(f => [f.video_id, f]));
+    try {
+      for (let n = 0; n < lists.length; n++) {
+        const p = lists[n];
+        $("chkSum").textContent = `${n + 1} / ${lists.length} · ${p.title}`;
+        let items;
+        try { items = await rawItems(p.yt_list_id); }
+        catch (e) {
+          if (e.status === 403 && e.reason !== "playlistNotFound") throw e;
+          failedLists.push(p.title + (e.reason === "playlistNotFound" ? " (재생목록 없음·비공개)" : " (" + e.message + ")"));
+          continue;
+        }
+        const ids = [...new Set(items.map(i => i.videoId).filter(Boolean))];
+        const info = await videoInfo(ids);
+        total += items.length;
+        const rows = [];
+        for (const it of items) {
+          const pr = problems(it, info.get(it.videoId));
+          const f = failMap.get(it.videoId);
+          if (f) pr.push(["yel", `재생 실패 ${f.count}회`]);
+          if (!pr.length) continue;
+          const tr = p.tracks.find(t => t.videoId === it.videoId);
+          const name = tr ? tr.name : (it.gone ? "(이름을 알 수 없는 영상)" : it.title);
+          rows.push({ it, pr, name });
+        }
+        bar.firstElementChild.style.width = Math.round((n + 1) / lists.length * 100) + "%";
+        if (!rows.length) continue;
+        bad += rows.length;
+        const g = document.createElement("div");
+        g.className = "cgroup";
+        g.innerHTML = `<div class="cgroup-head"><div class="th"></div>
+            <div class="nm">${escapeHtml(p.title)}<small>${rows.length}곡</small></div>
+            <button type="button" class="btn small">편집 열기</button></div>` +
+          rows.map(r => `<div class="crow"><span class="no">${r.it.pos}</span>
+            <span class="tn">${escapeHtml(r.name)}<small>${escapeHtml(r.it.videoId || "")}</small></span>
+            <span class="tags">${r.pr.map(([c, t]) => `<span class="tag ${c}">${escapeHtml(t)}</span>`).join("")}</span>
+            ${ytLink(!r.it.gone && r.it.videoId)}</div>`).join("");
+        if (p.cover_path) g.querySelector(".th").style.backgroundImage = `url("${coverUrl(p.cover_path)}")`;
+        g.querySelector(".cgroup-head .btn").onclick = () => select(p.id);
+        res.appendChild(g);
+      }
+      $("chkSum").textContent = `${lists.length}개 플리 · ${total}곡 확인 · 문제 ${bad}곡` +
+        (failedLists.length ? ` · 확인 못 한 플리 ${failedLists.length}개` : "");
+      if (!bad) res.insertAdjacentHTML("afterbegin", '<p class="chk-ok">재생에 문제 있는 곡이 없어요. 🎉</p>');
+      if (failedLists.length) res.insertAdjacentHTML("beforeend",
+        `<p class="hint" style="margin-top:12px">확인하지 못한 플리: ${failedLists.map(escapeHtml).join(", ")}</p>`);
+    } catch (e) {
+      $("chkSum").textContent = "";
+      toast(e.status === 403
+        ? "유튜브 API가 요청을 거부했어요. 오늘 사용량을 다 썼거나 API 키 설정 문제예요. (" + e.message + ")"
+        : "점검 중 오류가 났어요: " + e.message, 8000);
+    } finally {
+      running = false;
+      btn.disabled = false; btn.textContent = "다시 점검";
+      setTimeout(() => bar.classList.add("hidden"), 800);
+    }
+  };
+
+  /* 시청자 화면 재생 실패 기록 */
+  let failsMissing = false;
+  async function fetchFails() {
+    const { data, error } = await db.from("play_errors").select("*").order("last_at", { ascending: false }).limit(200);
+    failsMissing = !!error;
+    if (error) console.warn("play_errors:", error.message);
+    return error ? null : data;
+  }
+  async function loadFails() {
+    const box = $("chkFails");
+    box.innerHTML = '<p class="hint">불러오는 중…</p>';
+    const data = await fetchFails();
+    $("chkFailClear").classList.toggle("hidden", !data || !data.length);
+    if (!data) { box.innerHTML = '<p class="hint">기록을 불러오지 못했어요. Supabase에 재생 실패 기록용 SQL을 실행해야 해요.</p>'; return; }
+    if (!data.length) { box.innerHTML = '<p class="chk-ok" style="opacity:.7">아직 기록된 재생 실패가 없어요.</p>'; return; }
+    const g = document.createElement("div");
+    g.className = "cgroup";
+    g.innerHTML = data.map(f => {
+      const p = all.find(x => x.id === f.playlist_id);
+      const when = new Date(f.last_at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      return `<div class="crow" data-v="${escapeHtml(f.video_id)}"><span class="no">${f.count}회</span>
+        <span class="tn">${escapeHtml(f.track_name || f.video_id)}<small>${escapeHtml(p ? p.title : "삭제된 플리")} · 마지막 ${when}</small></span>
+        <span class="tags"><span class="tag red">${CODE_TXT[f.code] || "오류 " + f.code}</span></span>
+        <span style="display:flex;gap:4px">${ytLink(f.video_id)}<button type="button" class="btn small" data-del>지우기</button></span></div>`;
+    }).join("");
+    g.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      const v = b.closest(".crow").dataset.v;
+      const { error } = await db.from("play_errors").delete().eq("video_id", v);
+      if (error) return toast("지우지 못했어요: " + error.message, 6000);
+      loadFails();
+    });
+    box.innerHTML = "";
+    box.appendChild(g);
+  }
+  $("chkFailClear").onclick = async () => {
+    if (!confirm("재생 실패 기록을 모두 지울까요?")) return;
+    const { error } = await db.from("play_errors").delete().neq("video_id", "");
+    if (error) return toast("지우지 못했어요: " + error.message, 6000);
+    loadFails();
   };
 })();
 </script>

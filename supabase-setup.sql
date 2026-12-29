@@ -141,3 +141,46 @@ grant execute on function public.is_admin() to anon, authenticated;
 
 -- 확인용: 등록된 관리자 목록
 -- select a.note, u.email from public.admins a join auth.users u on u.id = a.user_id;
+
+-- 5) 재생 실패 기록 (시청자 화면에서 영상이 재생되지 않을 때 자동 기록) ----------
+--    관리 페이지 '재생 점검'에서 확인. 시청자는 아래 함수로만 기록할 수 있고, 읽기·지우기는 관리자만.
+create table if not exists public.play_errors (
+  video_id    text primary key,                 -- 유튜브 영상 ID
+  playlist_id uuid,                             -- 어느 플리에서 났는지 (마지막 기록 기준)
+  track_name  text,
+  code        integer not null,                 -- 유튜브 오류 코드 (100 삭제·비공개, 101/150 외부 재생 막힘)
+  count       integer not null default 1,
+  first_at    timestamptz not null default now(),
+  last_at     timestamptz not null default now()
+);
+
+alter table public.play_errors enable row level security;
+
+drop policy if exists "play_errors: admin read" on public.play_errors;
+create policy "play_errors: admin read" on public.play_errors
+  for select to authenticated using (public.is_admin());
+
+drop policy if exists "play_errors: admin delete" on public.play_errors;
+create policy "play_errors: admin delete" on public.play_errors
+  for delete to authenticated using (public.is_admin());
+
+-- 시청자 화면이 부르는 기록 함수: 공개된 플리의 곡일 때만, 같은 곡은 횟수만 올림
+create or replace function public.report_play_error(p_video text, p_playlist uuid, p_name text, p_code integer)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_video is null or p_video !~ '^[A-Za-z0-9_-]{6,20}$' or p_code not in (100, 101, 150) then return; end if;
+  if not exists (select 1 from public.playlists where id = p_playlist and is_published) then return; end if;
+  insert into public.play_errors (video_id, playlist_id, track_name, code)
+  values (p_video, p_playlist, left(coalesce(p_name, ''), 200), p_code)
+  on conflict (video_id) do update
+    set count = public.play_errors.count + 1, code = excluded.code, last_at = now(),
+        playlist_id = excluded.playlist_id, track_name = excluded.track_name;
+end;
+$$;
+
+revoke all on function public.report_play_error(text, uuid, text, integer) from public;
+grant execute on function public.report_play_error(text, uuid, text, integer) to anon, authenticated;

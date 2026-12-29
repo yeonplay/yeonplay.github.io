@@ -37,6 +37,21 @@
   .bg, .tint { transition: opacity .45s ease; }
   body.at-home:not(.peek) .bg, body.at-home:not(.peek) .tint { opacity: 0; }   /* 카드에 마우스를 올렸을 때만 색 보이기 */
   .home h1 { font-weight: 400; font-size: clamp(28px, 4vw, 48px); margin-bottom: 4vh; text-shadow: 0 1px 8px rgba(0,0,0,.2); }
+  /* 제목 옆 연도 구분 (연도가 2개 이상일 때만 보임) */
+  .home-head { display: flex; align-items: baseline; flex-wrap: wrap; margin-bottom: 4vh; }
+  .home-head h1 { margin-bottom: 0; }
+  .years { display: inline-flex; align-items: baseline; gap: .55em; margin-left: .6em; padding-left: .6em;
+           border-left: 1px solid rgba(255,255,255,.18); font-size: clamp(17px, 2.48vw, 30px); line-height: 1; }
+  .years button { background: none; border: 0; padding: 0; color: #fff; cursor: pointer; opacity: .28;
+                  transition: opacity .35s ease; text-shadow: 0 1px 8px rgba(0,0,0,.2); }
+  .years button:hover { opacity: .6; }
+  .years button.on { opacity: 1; }
+  .years button:focus-visible { outline: 1px solid rgba(255,255,255,.5); outline-offset: 4px; border-radius: 3px; }
+  @media (max-width: 520px) {
+    .years { flex-basis: 100%; margin: 10px 0 0; padding: 0; border: 0; }
+  }
+  .grid.swap { animation: gridIn .35s ease; }
+  @keyframes gridIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 32px 28px; }
   .card { background: none; border: 0; color: #fff; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 10px; }
   .card .thumb { width: 100%; aspect-ratio: 1; border-radius: 18px; background: rgba(255,255,255,.15) center/cover;
@@ -152,7 +167,10 @@
 
 <!-- 첫 화면 -->
 <section class="view home" id="homeView">
-  <h1 id="siteTitle">Playlists</h1>
+  <div class="home-head">
+    <h1 id="siteTitle">Playlists</h1>
+    <nav class="years hidden" id="years" aria-label="연도별로 보기"></nav>
+  </div>
   <div class="grid" id="grid"></div>
   <p class="empty" id="homeMsg">불러오는 중…</p>
 </section>
@@ -241,11 +259,41 @@ async function loadPlaylists() {
 }
 
 /* ===================== 첫 화면 ===================== */
-function renderHome() {
+/* 연도 구분: 플리 날짜의 연도로 나눔. 누르면 그 연도만, 다시 누르면 전체 */
+let yearSel = new URLSearchParams(location.search).get("year");
+const yearOf = p => (p.playlist_date ? String(p.playlist_date).slice(0, 4) : null);
+function yearList() {
+  return [...new Set(playlists.map(yearOf).filter(Boolean))].sort((a, b) => b - a);
+}
+function renderYears() {
+  const ys = yearList(), nav = $("years");
+  if (ys.length < 2 || !ys.includes(yearSel)) yearSel = null;
+  nav.classList.toggle("hidden", ys.length < 2);
+  nav.innerHTML = "";
+  for (const y of ys) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = y;
+    b.classList.toggle("on", y === yearSel);
+    b.setAttribute("aria-pressed", y === yearSel ? "true" : "false");
+    b.onclick = () => pickYear(y);
+    nav.appendChild(b);
+  }
+}
+function pickYear(y) {
+  yearSel = yearSel === y ? null : y;
+  history.replaceState(null, "", yearSel ? "?year=" + yearSel : location.pathname);
+  renderHome(true);
+}
+
+function renderHome(anim) {
   const grid = $("grid");
   grid.innerHTML = "";
+  renderYears();
   $("homeMsg").textContent = playlists.length ? "" : "아직 올라온 플레이리스트가 없어요.";
+  if (anim) { grid.classList.remove("swap"); void grid.offsetWidth; grid.classList.add("swap"); }
   for (const p of playlists) {
+    if (yearSel && yearOf(p) !== yearSel) continue;
     const b = document.createElement("button");
     b.className = "card";
     b.innerHTML = `<div class="thumb"></div><div class="name">${escapeHtml(p.title)}</div>
@@ -262,7 +310,7 @@ function renderHome() {
 
 /* ===================== 화면 전환 (?p=플레이리스트ID) ===================== */
 function go(id) {
-  const url = id ? `?p=${encodeURIComponent(id)}` : location.pathname;
+  const url = id ? `?p=${encodeURIComponent(id)}` : (yearSel ? "?year=" + yearSel : location.pathname);
   history.pushState(null, "", url);
   route();
 }
@@ -270,7 +318,12 @@ window.addEventListener("popstate", route);
 $("backBtn").onclick = () => go(null);
 
 function route() {
-  const id = new URLSearchParams(location.search).get("p");
+  const qs = new URLSearchParams(location.search);
+  const id = qs.get("p");
+  if (!id) {   // 목록 화면: 주소의 연도를 따름 (뒤로 가기 포함)
+    const y = qs.get("year");
+    if (y !== yearSel && playlists.length) { yearSel = y; renderHome(); }
+  }
   const p = id && playlists.find(x => x.id === id);
   if (p) openPlaylist(p);
   else {
@@ -484,12 +537,27 @@ function onError(e) {
   const c = e.data;
   if (c === 101 || c === 150 || c === 100) {
     const i = currentTrackIndex();
+    reportPlayError(c, i);
     if ($("list").children[i]) $("list").children[i].classList.add("blocked");
     toast(c === 100 ? "삭제되었거나 비공개인 곡이라 다음 곡으로 넘어가요." : "이 곡은 외부 재생이 막혀 있어서 다음 곡으로 넘어가요.");
     setTimeout(goNext, 1500);
   } else if (c === 153) toast("재생이 막혔어요(오류 153). 사이트 주소로 접속했는지 확인해 주세요.", 7000);
   else if (c === 2) toast("재생목록 정보가 올바르지 않아요.");
   else toast("재생 오류 (코드 " + c + ")");
+}
+
+/* 재생 실패 기록 → 관리 페이지 '재생 점검'에서 확인 (같은 곡은 이 창에서 한 번만 보냄) */
+const reported = new Set();
+function reportPlayError(code, i) {
+  try {
+    const d = player.getVideoData ? player.getVideoData() : null;
+    const vid = (d && d.video_id) || (current && current.tracks[i] && current.tracks[i].videoId);
+    if (!vid || !current || reported.has(vid)) return;
+    reported.add(vid);
+    const t = current.tracks.find(x => x.videoId === vid) || current.tracks[i];
+    db.rpc("report_play_error", { p_video: vid, p_playlist: current.id, p_name: t ? t.name : "", p_code: code })
+      .then(({ error }) => { if (error) console.warn("재생 실패 기록 안 됨:", error.message); });
+  } catch (e) { /* 기록 실패는 재생에 영향 없음 */ }
 }
 
 /* ===================== 컨트롤 ===================== */
