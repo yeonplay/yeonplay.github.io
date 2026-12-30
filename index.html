@@ -47,8 +47,40 @@
   .years button:hover { opacity: .6; }
   .years button.on { opacity: 1; }
   .years button:focus-visible { outline: 1px solid rgba(255,255,255,.5); outline-offset: 4px; border-radius: 3px; }
+  /* 전체 곡 검색: 평소에는 제목 줄 오른쪽 끝의 돋보기만, 누르면 밑줄 입력칸 */
+  .find-btn, .find-x { background: none; border: 0; color: #fff; opacity: .5; cursor: pointer; display: grid; place-items: center;
+                       flex: none; width: 44px; height: 44px; transition: opacity .2s; }
+  .find-btn { align-self: center; margin: -8px -11px -8px auto; }   /* 누르는 영역은 44px, 아이콘은 카드 오른쪽 끝에 맞춤 */
+  .find-btn:hover, .find-btn:focus-visible, .find-x:hover, .find-x:focus-visible { opacity: 1; }
+  .find-btn:focus-visible, .find-x:focus-visible { outline: 1px solid rgba(255,255,255,.5); outline-offset: -6px; border-radius: 10px; }
+  .find-btn svg { width: 22px; height: 22px; fill: currentColor; }
+  .find { align-self: center; margin: -8px 0 -8px auto; display: flex; align-items: center; gap: 8px; width: 290px; height: 44px;
+          border-bottom: 1px solid rgba(255,255,255,.55); }
+  .find:focus-within { border-color: #fff; }
+  .find > svg { width: 19px; height: 19px; fill: #fff; opacity: .8; flex: none; }
+  .find input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #fff; font: inherit; font-size: 17px; }
+  .find input::placeholder { color: rgba(255,255,255,.55); }
+  .find .hits { font-size: 13px; opacity: .75; white-space: nowrap; }
+  .find-x { width: 32px; font-size: 20px; line-height: 1; }
+  .found { max-width: 860px; }
+  .fr { display: flex; align-items: center; border-radius: 12px; padding: 0 6px; transition: background .15s; }
+  .fr:hover, .fr:focus-within { background: rgba(255,255,255,.08); }
+  .fr button { background: none; border: 0; color: #fff; cursor: pointer; }
+  .fr button:focus-visible { outline: 1px solid rgba(255,255,255,.6); outline-offset: -2px; border-radius: 10px; }
+  .fr .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 7px 0; text-align: left; }
+  .fr .th { flex: none; width: 46px; height: 46px; border-radius: 9px; background: rgba(255,255,255,.15) center/cover; }
+  .fr .tx { min-width: 0; }
+  .fr .nm, .fr .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+  .fr .nm { font-size: 17px; }
+  .fr .nm mark { background: none; color: #ffd479; }
+  .fr .sub { font-size: 13px; opacity: .7; }
+  .fr .go { flex: none; width: 44px; height: 44px; display: grid; place-items: center; opacity: .6; transition: opacity .15s; }
+  .fr .go:hover, .fr .go:focus-visible { opacity: 1; }
+  .fr .go svg { width: 14px; height: 17px; fill: currentColor; }
   @media (max-width: 520px) {
-    .years { flex-basis: 100%; margin: 10px 0 0; padding: 0; border: 0; }
+    .years { flex-basis: 100%; margin: 10px 0 0; padding: 0; border: 0; order: 3; }
+    .find { flex-basis: 100%; margin: 8px 0 0; order: 2; }
+    .fr { padding: 0; }
   }
   .grid.swap { animation: gridIn .35s ease; }
   @keyframes gridIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -174,7 +206,17 @@
   <div class="home-head">
     <h1 id="siteTitle">Playlists</h1>
     <nav class="years hidden" id="years" aria-label="연도별로 보기"></nav>
+    <button class="find-btn" id="findBtn" type="button" aria-label="전체 곡 검색" title="전체 곡 검색">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>
+    </button>
+    <div class="find hidden" id="findBox" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>
+      <input type="text" id="fq" placeholder="곡 검색" aria-label="전체 플레이리스트에서 곡 검색" autocomplete="off" enterkeyhint="search">
+      <span class="hits" id="findHits" aria-live="polite"></span>
+      <button class="find-x" id="findX" type="button" aria-label="검색 닫기">×</button>
+    </div>
   </div>
+  <div class="found hidden" id="found"></div>
   <div class="grid" id="grid"></div>
   <p class="empty" id="homeMsg">불러오는 중…</p>
 </section>
@@ -259,6 +301,7 @@ async function loadPlaylists() {
   playlists = data.map(p => ({ ...p, tracks: normalizeTracks(p.tracks), cover: coverUrl(p.cover_path),
                                bg: themeImage(p.theme) }));
   renderHome();
+  renderFound();
   route();
 }
 
@@ -312,6 +355,122 @@ function renderHome(anim) {
   }
 }
 
+/* ===================== 전체 곡 검색 (첫 화면) =====================
+   이미 받아 둔 플레이리스트의 곡 이름에서 바로 찾음. 곡을 누르면 그 플리를 열어 위치만 보여 주고, ▶는 바로 재생 */
+const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+const PAIRS = { "ㄳ": "ㄱㅅ", "ㄵ": "ㄴㅈ", "ㄶ": "ㄴㅎ", "ㄺ": "ㄹㄱ", "ㄻ": "ㄹㅁ", "ㄼ": "ㄹㅂ", "ㄽ": "ㄹㅅ",
+                "ㄾ": "ㄹㅌ", "ㄿ": "ㄹㅍ", "ㅀ": "ㄹㅎ", "ㅄ": "ㅂㅅ" };   // 초성을 이어 치면 겹받침으로 합쳐지기도 함
+const queryChars = q => [...q.toLowerCase().replace(/\s+/g, "").replace(/[ㄳ-ㅄ]/g, c => PAIRS[c] || c)];
+/** q가 text의 어디에 있는지 [시작, 끝]. 띄어쓰기·대소문자 무시, 자음만 쓰면 초성으로 찾음. 없으면 null */
+function findIn(text, q) {
+  const t = [];
+  for (let i = 0; i < text.length; i++) if (!/\s/.test(text[i])) t.push([text[i].toLowerCase(), i]);
+  const same = (c, x, last) => {
+    if (c === x) return true;
+    const k = x.charCodeAt(0) - 0xac00;
+    if (k < 0 || k > 11171) return false;
+    if (CHO.includes(c)) return c === CHO[Math.floor(k / 588)];
+    const m = c.charCodeAt(0) - 0xac00;      // 아직 받침을 치기 전인 마지막 글자 (바 → 밤)
+    return last && m >= 0 && m <= 11171 && m % 28 === 0 && Math.floor(k / 28) === m / 28;
+  };
+  for (let i = 0; i + q.length <= t.length; i++)
+    if (q.every((c, j) => same(c, t[i + j][0], j === q.length - 1))) return [t[i][1], t[i + q.length - 1][1] + 1];
+  return null;
+}
+function foundRow(p, name, hit, sub, i) {
+  const row = document.createElement("div");
+  row.className = "fr";
+  row.innerHTML = `<button type="button" class="open"><span class="th"></span><span class="tx"><span class="nm">${
+    escapeHtml(name.slice(0, hit[0]))}<mark>${escapeHtml(name.slice(...hit))}</mark>${escapeHtml(name.slice(hit[1]))
+    }</span><span class="sub">${escapeHtml(sub)}</span></span></button>`;
+  if (p.cover) row.querySelector(".th").style.backgroundImage = `url("${p.cover}")`;
+  const open = row.querySelector(".open");
+  open.title = name;
+  open.onclick = () => goTrack(p, i, false);
+  if (i >= 0) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "go";
+    b.setAttribute("aria-label", name + " 재생");
+    b.innerHTML = `<svg viewBox="0 0 22 26" aria-hidden="true">${ICON_PLAY}</svg>`;
+    b.onclick = () => goTrack(p, i, true);
+    row.appendChild(b);
+  }
+  return row;
+}
+function renderFound() {
+  const q = queryChars($("fq").value), box = $("found"), on = q.length > 0;
+  box.innerHTML = "";
+  box.classList.toggle("hidden", !on);
+  $("grid").classList.toggle("hidden", on);
+  $("findHits").textContent = "";
+  if (!on || !playlists.length) return;
+  let n = 0;
+  const lists = [], songs = [];
+  for (const p of playlists) {
+    const h = findIn(p.title, q);
+    if (h) lists.push(foundRow(p, p.title, h, "플레이리스트 · " + p.tracks.length + "곡", -1));
+    p.tracks.forEach((t, i) => {
+      const m = findIn(t.name, q);
+      if (m) { n++; songs.push(foundRow(p, t.name, m, p.title + " · " + (i + 1) + "번", i)); }
+    });
+  }
+  box.append(...lists, ...songs);
+  if (!lists.length && !n) box.innerHTML = '<p class="empty">찾는 곡이 없어요.</p>';
+  $("findHits").textContent = n + "곡";
+}
+function toggleFind(on) {
+  $("findBtn").classList.toggle("hidden", on);
+  $("findBox").classList.toggle("hidden", !on);
+  if (!on) $("fq").value = "";
+  renderFound();
+  $(on ? "fq" : "findBtn").focus({ preventScroll: true });
+}
+$("findBtn").onclick = () => toggleFind(true);
+$("findX").onclick = () => toggleFind(false);
+$("fq").addEventListener("input", renderFound);
+$("homeView").addEventListener("keydown", e => {
+  if (e.isComposing || $("findBox").classList.contains("hidden")) return;   // 한글 조합 중에는 건드리지 않음
+  const opens = [...$("found").querySelectorAll(".open")];
+  if (e.key === "Escape") toggleFind(false);
+  else if (e.key === "Enter" && e.target === $("fq")) { if (opens[0]) opens[0].click(); }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    const row = e.target.closest(".fr");
+    const k = (row ? opens.indexOf(row.querySelector(".open")) : -1) + (e.key === "ArrowDown" ? 1 : -1);
+    if (k >= opens.length) return;
+    e.preventDefault();
+    (k < 0 ? $("fq") : opens[k]).focus();
+  }
+});
+document.addEventListener("keydown", e => {   // 첫 화면에서 / 를 누르면 검색
+  if (e.key !== "/" || current || e.ctrlKey || e.metaKey || e.altKey || e.target === $("fq")) return;
+  e.preventDefault();
+  toggleFind(true);
+});
+
+/* 검색에서 고른 곡: 플리가 열리고 유튜브 재생목록이 준비되면 그 곡에 맞춤 */
+let wanted = null, homeScroll = 0;
+function goTrack(p, i, play) {
+  homeScroll = window.scrollY;                 // 목록으로 돌아오면 보던 결과 위치로
+  wanted = i >= 0 ? { id: p.id, i, play } : null;
+  go(p.id);
+}
+/** 유튜브 재생목록이 준비된 뒤 한 번. 순서를 다시 넣었으면 true */
+function placeWanted(w) {
+  const vid = current.tracks[w.i].videoId;
+  const k = vid ? baseIds.indexOf(vid) : w.i;
+  if (k < 0 || k >= baseIds.length) {
+    toast("이 곡은 지금 유튜브 재생목록에 없어요.");
+    player.cuePlaylist(baseIds.slice(), 0);
+    return true;
+  }
+  if (!shuffleOn && (player.getVideoData() || {}).video_id === baseIds[k]) return false;   // 이미 그 곡
+  const order = shuffleOn ? [baseIds[k], ...shuffled(baseIds.filter((_, x) => x !== k))] : baseIds.slice();
+  const at = shuffleOn ? 0 : k;
+  w.play ? player.loadPlaylist(order, at) : player.cuePlaylist(order, at);
+  return true;
+}
+
 /* ===================== 화면 전환 (?p=플레이리스트ID) ===================== */
 function go(id) {
   const url = id ? `?p=${encodeURIComponent(id)}` : (yearSel ? "?year=" + yearSel : location.pathname);
@@ -338,12 +497,15 @@ function route() {
 function showHome() {
   liveSend(false);
   if (ytReady && player.stopVideo) player.stopVideo();
+  const back = current && !$("found").classList.contains("hidden");   // 검색 결과에서 열었던 플리에서 돌아옴
   current = null;
   cuedFor = null;
+  wanted = null;
   $("playerView").classList.remove("active");
   $("homeView").classList.add("active");
   document.title = cfg.SITE_TITLE;
   document.body.classList.add("at-home");
+  if (back) window.scrollTo(0, homeScroll);
 }
 
 /* ===================== 재생 화면 ===================== */
@@ -375,6 +537,13 @@ function openPlaylist(p) {
   $("q").value = "";
   filterList();
   fitList();
+  if (wanted && wanted.id !== p.id) wanted = null;
+  if (wanted) {                                // 검색에서 고른 곡을 바로 표시
+    window.scrollTo(0, 0);
+    highlight(wanted.i);
+    $("now").textContent = p.tracks[wanted.i].name;
+    if (narrow.matches && !wanted.play) list.scrollIntoView({ block: "center" });   // 휴대폰은 목록이 아래에 있음
+  }
   cueCurrent();
 }
 
@@ -401,7 +570,10 @@ function cueCurrent() {
   if (!ytReady || !current || cuedFor === current.id) return;
   baseIds = null;
   arranged = false;
-  player.cuePlaylist({ listType: "playlist", list: current.yt_list_id, index: 0 });
+  // 셔플이면 소리 없이 불러오기만 하고, 준비되면 고른 곡을 맨 앞에 둔 섞인 목록을 넣음 (placeWanted)
+  const w = shuffleOn ? null : wanted;
+  const src = { listType: "playlist", list: current.yt_list_id, index: w ? w.i : 0 };
+  w && w.play ? player.loadPlaylist(src) : player.cuePlaylist(src);
   cuedFor = current.id;
 }
 
@@ -523,9 +695,16 @@ function onYouTubeIframeAPIReady() {
 function onState(e) {
   if (!current) return;
   // 유튜브 재생목록을 처음 불러왔을 때 원래 순서를 기억하고, 셔플이 켜져 있으면 섞은 순서로 다시 넣음
+  // (막 불러오는 중(UNSTARTED)에는 넘기고, 준비된 뒤에 함)
+  if (!arranged && e.data === YT.PlayerState.UNSTARTED) return;
   if (!arranged && ensureBase()) {
     arranged = true;
-    if (shuffleOn) { applyOrder(); return; }
+    const w = wanted;
+    wanted = null;
+    // 유튜브 재생목록을 불러온 직후의 첫 순서 변경은 플레이어가 무시함 → 한 번 멈추고 넣으면 적용됨
+    if (shuffleOn) player.stopVideo();
+    if (w) { if (placeWanted(w)) return; }
+    else if (shuffleOn) { applyOrder(); return; }
   }
   // 마지막 곡이 끝나면: 셔플이면 새로 섞어서 계속, 아니면 멈춤
   if (e.data === YT.PlayerState.ENDED) {
