@@ -91,6 +91,7 @@
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%;
     background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
   input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #fff; }
+  #seek { background: linear-gradient(#fff, #fff) 0/var(--p, 0%) 100% no-repeat, rgba(255,255,255,.35); }   /* 지난 만큼만 흰색 */
   .times { display: flex; justify-content: space-between; font-size: 13px; opacity: .85; margin-top: 6px; }
 
   .controls { display: flex; gap: 52px; align-items: center; }
@@ -157,7 +158,10 @@
     .app { grid-template-columns: 1fr; height: auto; padding-top: 70px; }
     .cover { width: 70vw; }
     .progress, .now { width: 85vw; max-width: 85vw; }
-    ol { max-height: 50vh; }
+    /* 휴대폰 목록: 손가락으로 누르기 좋게 크게 (글자 크기 자동 조절은 fitList에서 건너뜀) */
+    ol { max-height: 50vh; font-size: 16px; }
+    li { padding: 0 10px; border-radius: 8px; line-height: 42px; }
+    li::before { content: none; }
     .yt-wrap { width: 100%; max-width: 356px; }
   }
 </style>
@@ -375,8 +379,10 @@ function openPlaylist(p) {
 }
 
 /* 곡 수에 맞춰 목록 글자 크기 조절: 한 화면에 다 들어가게, 너무 작아지면(12px) 스크롤 */
+const narrow = window.matchMedia("(max-width: 800px)");   // 위 CSS의 휴대폰 기준과 같게
 function fitList() {
   const ol = $("list");
+  if (narrow.matches) { ol.style.fontSize = ""; return; }   // 휴대폰은 CSS의 고정 크기로 두고 스크롤
   const n = ol.children.length;
   if (!n) return;
   const maxPx = Math.min(20, Math.max(14, window.innerWidth * 0.0145));
@@ -494,7 +500,10 @@ function highlight(i) {
   if (items[lastIdx]) items[lastIdx].classList.remove("playing");
   if (items[i]) {
     items[i].classList.add("playing");
-    items[i].scrollIntoView({ block: "nearest", behavior: "smooth" });
+    // 목록 안에서만 스크롤 (scrollIntoView는 휴대폰에서 페이지까지 같이 움직임)
+    const ol = $("list"), a = items[i].getBoundingClientRect(), b = ol.getBoundingClientRect();
+    const dy = a.top < b.top ? a.top - b.top : a.bottom > b.bottom ? a.bottom - b.bottom : 0;
+    if (dy) ol.scrollBy({ top: dy, behavior: "smooth" });
   }
   lastIdx = i;
 }
@@ -529,7 +538,7 @@ function onState(e) {
   const i = currentTrackIndex();
   if (i !== lastIdx) highlight(i);
   const d = player.getVideoData();
-  if (d && d.title) $("now").textContent = "지금 재생: " + (d.author ? d.author.replace(/ - Topic$/, "") + " - " : "") + d.title;
+  if (d && d.title) $("now").textContent = nowTrackName();   // 목록에 정리해 둔 이름 (목록에 없으면 유튜브 제목)
   if (playing) liveSend(true, true);   // 다시 재생·버퍼링 끝날 때마다 위치를 맞춤
   else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) liveSend(false);
 }
